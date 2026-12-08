@@ -26,7 +26,6 @@ body{margin:0;font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Ro
      background:radial-gradient(1200px 600px at 100% -10%,color-mix(in oklab,var(--go) 8%,transparent),transparent),var(--bg);
      color:var(--ink);-webkit-font-smoothing:antialiased}
 a{color:var(--go);text-decoration:none}
-a:hover{text-decoration:underline}
 button{font:inherit}
 input,select,textarea{font:inherit}
 
@@ -43,7 +42,6 @@ nav.sidebar{position:fixed;inset:0 auto 0 0;width:220px;padding:calc(18px + env(
   background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;z-index:20}
 nav.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--soft);
   font-weight:600;font-size:.92rem;transition:var(--tr)}
-nav.sidebar a:hover{background:var(--bg-2);color:var(--ink);text-decoration:none}
 nav.sidebar a[aria-current]{background:color-mix(in oklab,var(--go) 14%,transparent);color:var(--go)}
 nav.sidebar .ico{width:20px;text-align:center}
 nav.sidebar .sep{flex:1}
@@ -61,44 +59,30 @@ h2{font-size:1.05rem;margin:26px 0 10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
 .kpi .label{color:var(--soft);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}
 .kpi .value{font-size:2rem;font-weight:800;letter-spacing:-.02em;margin-top:4px}
-.kpi .trend{font-size:.8rem;color:var(--soft);margin-top:2px}
-.kpi .trend.up{color:var(--go)}
 
 .list{display:flex;flex-direction:column;gap:10px}
 .row{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;
-  display:flex;gap:12px;align-items:center;flex-wrap:wrap;transition:var(--tr)}
-.row:hover{border-color:color-mix(in oklab,var(--go) 30%,var(--line))}
+  display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .row .main{flex:1;min-width:0}
 .row .title{font-weight:700}
 .row .meta{font-size:.82rem;color:var(--soft);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
 .row .actions{display:flex;gap:6px;flex-wrap:wrap}
 
-.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:700;letter-spacing:.02em}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:700}
 .badge.ok{background:color-mix(in oklab,var(--go) 18%,transparent);color:var(--go)}
-.badge.off{background:color-mix(in oklab,var(--soft) 16%,transparent);color:var(--soft)}
 .badge.danger{background:color-mix(in oklab,var(--danger) 16%,transparent);color:var(--danger)}
-.badge.warn{background:color-mix(in oklab,var(--warn) 18%,transparent);color:var(--warn)}
 
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border-radius:10px;
-  border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer;
-  transition:var(--tr);user-select:none;text-decoration:none}
-.btn:hover{transform:translateY(-1px);border-color:color-mix(in oklab,var(--go) 40%,var(--line))}
-.btn:active{transform:none}
-.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+  border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer;text-decoration:none}
 .btn.primary{background:var(--go);color:var(--go-ink);border-color:transparent}
-.btn.primary:hover{filter:brightness(1.06)}
 .btn.danger{color:var(--danger);border-color:color-mix(in oklab,var(--danger) 40%,var(--line))}
-.btn.ghost{background:transparent;border-color:transparent}
-.btn.sm{padding:6px 10px;font-size:.82rem;border-radius:8px}
+.btn.sm{padding:6px 10px;font-size:.82rem}
 .btn.block{width:100%}
 
 label.field{display:block;margin:10px 0}
 label.field > span{display:block;font-size:.82rem;font-weight:600;color:var(--soft);margin-bottom:6px}
-label.field > span .req{color:var(--danger)}
-input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;
-  background:var(--bg-2);color:var(--ink);transition:var(--tr);outline:none}
-input:focus,select:focus,textarea:focus{border-color:var(--go);background:var(--card);box-shadow:0 0 0 3px color-mix(in oklab,var(--go) 22%,transparent)}
-textarea{resize:vertical;min-height:90px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg-2);color:var(--ink)}
+textarea{resize:vertical;min-height:90px;font-family:monospace;font-size:.85rem}
 .form-grid{display:grid;gap:0 14px}
 @media(min-width:640px){.form-grid.c2{grid-template-columns:1fr 1fr}}
 .form-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
@@ -110,45 +94,30 @@ textarea{resize:vertical;min-height:90px;font-family:ui-monospace,SFMono-Regular
 .toolbar .seg button[aria-pressed]{background:color-mix(in oklab,var(--go) 14%,transparent);color:var(--go)}
 
 .empty{text-align:center;padding:40px 20px;color:var(--soft)}
-.empty .ico{font-size:2rem;opacity:.6}
-.skel{height:14px;border-radius:8px;background:linear-gradient(90deg,var(--bg-2),color-mix(in oklab,var(--bg-2) 60%,var(--line)),var(--bg-2));
-  background-size:200% 100%;animation:sk 1.2s linear infinite}
-@keyframes sk{to{background-position:-200% 0}}
-.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:99px;display:inline-block;
-  animation:sp .7s linear infinite}
+.skel{height:14px;border-radius:8px;background:var(--bg-2);animation:sk 1.2s infinite}
+.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:99px;display:inline-block;animation:sp .7s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 
-dialog.modal{padding:0;border:0;border-radius:var(--radius);background:var(--card);color:var(--ink);
-  max-width:520px;width:calc(100% - 32px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
-dialog.modal::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(2px)}
-.modal .head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
-.modal .head h3{margin:0;font-size:1.05rem}
+dialog.modal{padding:0;border:0;border-radius:var(--radius);background:var(--card);color:var(--ink);max-width:520px;width:calc(100% - 32px)}
+dialog.modal::backdrop{background:rgba(0,0,0,.45)}
+.modal .head{padding:16px 18px;border-bottom:1px solid var(--line)}
 .modal .body{padding:18px}
 .modal .foot{padding:14px 18px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end}
 
-#toasts{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));right:20px;z-index:60;display:flex;flex-direction:column;gap:8px;pointer-events:none}
-.toast{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:12px 14px;border-radius:12px;
-  box-shadow:var(--shadow);font-size:.9rem;min-width:220px;max-width:340px;pointer-events:auto;
-  animation:tin .2s ease both}
+#toasts{position:fixed;bottom:20px;right:20px;z-index:60;display:flex;flex-direction:column;gap:8px}
+.toast{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:12px 14px;border-radius:12px;box-shadow:var(--shadow);font-size:.9rem}
 .toast.ok{border-left:4px solid var(--go)}
 .toast.err{border-left:4px solid var(--danger)}
-.toast.warn{border-left:4px solid var(--warn)}
-@keyframes tin{from{transform:translateY(8px);opacity:0}to{transform:translateY(0);opacity:1}}
 
 #login-wrap{min-height:100dvh;display:grid;place-items:center;padding:24px}
-#login{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:20px;
-  padding:28px;box-shadow:var(--shadow)}
+#login{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px}
 #login h1{font-size:1.3rem;margin-bottom:4px}
 
 nav.mobile{display:none}
 @media(max-width:859px){
   nav.sidebar{display:none}
-  nav.mobile{display:flex;position:fixed;inset:auto 0 0 0;background:color-mix(in oklab,var(--card) 92%,transparent);
-    backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:30;
-    padding-bottom:env(safe-area-inset-bottom)}
-  nav.mobile a{flex:1;text-align:center;padding:10px 4px 12px;color:var(--soft);font-size:.68rem;font-weight:600;
-    display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none}
-  nav.mobile a .ico{font-size:1.15rem}
+  nav.mobile{display:flex;position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);z-index:30}
+  nav.mobile a{flex:1;text-align:center;padding:10px 4px;color:var(--soft);font-size:.68rem;font-weight:600;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px}
   nav.mobile a[aria-current]{color:var(--go)}
 }
 [hidden]{display:none!important}
@@ -156,23 +125,20 @@ nav.mobile{display:none}
 </head>
 <body>
 
-<!-- Affiché par défaut pour éviter la page blanche -->
 <div id="loading-screen" style="display:flex;justify-content:center;align-items:center;height:100dvh;flex-direction:column;gap:10px;color:var(--go);font-weight:bold;">
   <div class="spin" style="width:30px;height:30px;border-width:3px;"></div>
   <div>Chargement du panel...</div>
-  <div id="error-box" style="display:none;color:var(--danger);text-align:center;padding:20px;max-width:400px;font-size:14px;"></div>
+  <div id="debug-info" style="color:var(--soft);font-size:12px;margin-top:20px;"></div>
 </div>
 
 <div id="login-wrap" hidden>
   <form id="login">
     <h1>Tchiroma VPN</h1>
-    <p class="sub">Espace réservé — admin & revendeur.</p>
-    <label class="field"><span>E-mail</span>
-      <input id="email" type="email" autocomplete="username" required autofocus></label>
-    <label class="field"><span>Mot de passe</span>
-      <input id="password" type="password" autocomplete="current-password" required></label>
+    <p class="sub">Espace réservé.</p>
+    <label class="field"><span>E-mail</span><input id="email" type="email" required></label>
+    <label class="field"><span>Mot de passe</span><input id="password" type="password" required></label>
     <button class="btn primary block" id="login-btn">Se connecter</button>
-    <p id="login-msg" role="alert" style="color:var(--danger);min-height:1.2em;margin:.8em 0 0;font-size:.85rem"></p>
+    <p id="login-msg" style="color:var(--danger);margin-top:10px"></p>
   </form>
 </div>
 
@@ -183,575 +149,122 @@ nav.mobile{display:none}
       <small id="status">Vérification…</small>
     </div>
   </header>
-
-  <nav class="sidebar" id="nav-desktop" aria-label="Navigation principale"></nav>
-
-  <main id="view" aria-live="polite"></main>
-
-  <nav class="mobile" id="nav-mobile" aria-label="Navigation mobile"></nav>
+  <nav class="sidebar" id="nav-desktop"></nav>
+  <main id="view"></main>
+  <nav class="mobile" id="nav-mobile"></nav>
 </div>
 
-<div id="toasts" aria-live="polite"></div>
+<div id="toasts"></div>
 
+<!-- Chargement de Supabase -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-try {
-  const SUPABASE_URL = 'https://qstexkucbgveakncwlmt.supabase.co';
-  const SUPABASE_KEY = 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX';
-
-  if(!window.supabase) throw new Error("Impossible de charger la librairie Supabase (vérifiez votre connexion).");
-
-  const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-  const state = { user:null, role:null, page:'accueil', unsubs:[] };
-
-  const $  = (s,r=document)=>r.querySelector(s);
-  const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
-  const el = (tag,props={},...kids)=>{
-    const n = document.createElement(tag);
-    for(const [k,v] of Object.entries(props)){
-      if(k==='class') n.className=v;
-      else if(k==='html') n.innerHTML=v;
-      else if(k==='text') n.textContent=v;
-      else if(k.startsWith('on')) n[k]=v;
-      else if(k==='dataset') Object.assign(n.dataset,v);
-      else n.setAttribute(k,v);
-    }
-    kids.flat().forEach(k=>k!=null&&n.append(k));
-    return n;
-  };
-
-  const toast = (msg,type='ok',ms=3200)=>{
-    const t = el('div',{class:`toast ${type}`,role:'status'},msg);
-    $('#toasts').append(t);
-    setTimeout(()=>{t.style.opacity='0';t.style.transform='translateY(6px)';setTimeout(()=>t.remove(),200)},ms);
-  };
-
-  const fmtDate = iso=> iso? new Date(iso).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'}) : '—';
-  const fmtSize = gb=> gb==null? 'illimité' : `${gb} Go`;
-  const ago = iso=>{
-    if(!iso) return 'jamais';
-    const s = (Date.now()-new Date(iso))/1000;
-    if(s<60) return 'à l’instant';
-    if(s<3600) return `il y a ${Math.floor(s/60)} min`;
-    if(s<86400) return `il y a ${Math.floor(s/3600)} h`;
-    return `il y a ${Math.floor(s/86400)} j`;
-  };
-  const copy = async txt=>{ try{ await navigator.clipboard.writeText(txt); toast('Copié','ok',1500);}catch{ toast('Copie impossible','err'); } };
-
-  const confirmDialog = (msg)=>{
-    return new Promise(res=>{
-      const d = el('dialog',{class:'modal'},
-        el('div',{class:'head'}, el('h3',{},'Confirmation')),
-        el('div',{class:'body'}, msg),
-        el('div',{class:'foot'},
-          el('button',{class:'btn',onclick:()=>{d.close();res(false);}},'Annuler'),
-          el('button',{class:'btn danger',onclick:()=>{d.close();res(true);}},'Confirmer')
-        )
-      );
-      document.body.append(d); d.showModal();
-      d.addEventListener('close',()=>d.remove());
-    });
-  };
-
-  const download = (name,content,type='application/json')=>{
-    const url = URL.createObjectURL(new Blob([content],{type}));
-    const a = el('a',{href:url,download:name}); document.body.append(a); a.click(); a.remove();
-    URL.revokeObjectURL(url);
-  };
-
-  const PAGES = {
-    accueil:   {label:'Accueil',   icon:'🏠', staffOnly:false},
-    clients:   {label:'Clients',   icon:'👥', staffOnly:false},
-    codes:     {label:'Codes',     icon:'🎟️', staffOnly:false},
-    serveurs:  {label:'Serveurs',  icon:'🌐', staffOnly:false},
-    generateur:{label:'Générateur',icon:'⚙️', staffOnly:false},
-    admins:    {label:'Admins',    icon:'🛡️', staffOnly:true},
-  };
-
-  function renderNav(){
-    const page = state.page;
-    const html = Object.entries(PAGES)
-      .filter(([k,p])=> !p.staffOnly || state.role==='admin')
-      .map(([k,p])=>`<a href="#${k}" ${k===page?'aria-current="page"':''}><span class="ico">${p.icon}</span>${p.label}</a>`)
-      .join('');
-    $('#nav-desktop').innerHTML = html + `<div class="sep"></div>
-      <a href="#parametres" ${page==='parametres'?'aria-current="page"':''}><span class="ico">⚙️</span>Paramètres</a>
-      <div class="foot">${state.role==='admin'?'Admin':'Revendeur'}</div>`;
-    $('#nav-mobile').innerHTML = Object.entries(PAGES)
-      .filter(([k,p])=> !p.staffOnly || state.role==='admin')
-      .slice(0,5)
-      .map(([k,p])=>`<a href="#${k}" ${k===page?'aria-current="page"':''}><span class="ico">${p.icon}</span>${p.label}</a>`)
-      .join('');
-  }
-
-  async function router(){
-    const key = location.hash.slice(1) || 'accueil';
-    state.page = PAGES[key] || key==='parametres' ? key : 'accueil';
-    if(PAGES[state.page]?.staffOnly && state.role!=='admin'){ location.hash='accueil'; return; }
-    renderNav();
-    const view = $('#view'); view.innerHTML='';
-    state.unsubs.forEach(u=>u()); state.unsubs=[];
+// On affiche un message d'erreur si le CDN ne charge pas
+if (!window.supabase) {
+  document.getElementById('loading-screen').innerHTML = `
+    <div style="color:var(--danger);text-align:center;">
+      <strong>Erreur fatale</strong><br>
+      Impossible de contacter le serveur Supabase.<br>
+      Vérifie ta connexion internet ou désactive ton bloqueur de pub.
+    </div>`;
+} else {
+  // Tout le code est dans une fonction pour capturer les erreurs
+  try {
+    const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
+    const state = { user:null, role:null, page:'accueil' };
     
-    if(state.page === 'parametres') return renderParametres(view);
-    const page = pages[state.page] || pages.accueil;
-    try { await page(view); } catch(e){ console.error(e); view.innerHTML=`<p class="empty">Erreur : ${e.message}</p>`; }
-  }
-
-  async function checkAuth(){
-    const {data:{session}} = await db.auth.getSession();
-    if(!session) return showLogin();
-    const {data,error} = await db.from('admins').select('role').eq('user_id',session.user.id).maybeSingle();
-    if(error || !data){ await db.auth.signOut(); return showLogin('Ce compte n’a pas d’accès.'); }
-    state.user = session.user;
-    state.role = data.role;
-    $('#status').innerHTML = `<span style="color:var(--go)">●</span> ${state.role==='admin'?'Admin':'Revendeur'} — ${session.user.email}`;
-    $('#live-dot').classList.remove('off');
-    $('#loading-screen').hidden = true; // Cache l'écran de chargement
-    $('#login-wrap').hidden = true;
-    $('#app').hidden = false;
-    if(!location.hash) location.hash = 'accueil';
-    router();
-    startRealtime();
-  }
-
-  function showLogin(msg=''){
-    state.user=null; state.role=null;
-    $('#loading-screen').hidden = true; // Cache l'écran de chargement
-    $('#app').hidden=true; $('#login-wrap').hidden=false;
-    $('#login-msg').textContent=msg;
-  }
-
-  function startRealtime(){
-    const ch = db.channel('live')
-      .on('postgres_changes',{event:'*',schema:'public',table:'devices'},()=>{ if(state.page==='accueil' || state.page==='clients') router(); })
-      .on('postgres_changes',{event:'*',schema:'public',table:'codes'},()=>{ if(state.page==='accueil' || state.page==='codes') router(); })
-      .subscribe();
-    state.unsubs.push(()=>db.removeChannel(ch));
-  }
-
-  const pages = {};
-
-  pages.accueil = async (view)=>{
-    view.innerHTML = `<h1>Accueil</h1><p class="sub">Vue d’ensemble en temps réel</p>
-      <div class="grid c2" id="kpis">
-        ${['Clients inscrits','En ligne (5 min)','Comptes expirés','Codes actifs'].map(l=>`
-          <div class="card kpi"><div class="label">${l}</div><div class="value"><span class="spin"></span></div></div>`).join('')}
-      </div>
-      <div class="form-actions">
-        <a class="btn primary" href="#codes">＋ Créer un code</a>
-        <a class="btn" href="#generateur">Générer une config</a>
-      </div>
-      <h2>Activité récente</h2><div id="activity" class="list"><div class="skel" style="height:60px"></div></div>`;
-    const [d,c] = await Promise.all([
-      db.from('devices').select('*,codes(code,expires_at)',{count:'exact'}).order('created_at',{ascending:false}).limit(5),
-      db.from('codes').select('actif,expires_at')
-    ]);
-    if(d.error||c.error){ toast(d.error?.message||c.error.message,'err'); return; }
-    const now = Date.now();
-    const allDev = await db.from('devices').select('last_seen,codes(expires_at)',{count:'exact'});
-    const n = [
-      allDev.count ?? 0,
-      (allDev.data||[]).filter(x=>x.last_seen && now-new Date(x.last_seen)<300000).length,
-      (allDev.data||[]).filter(x=>x.codes?.expires_at && new Date(x.codes.expires_at)<now).length,
-      (c.data||[]).filter(x=>x.actif && (!x.expires_at || new Date(x.expires_at)>now)).length,
-    ];
-    $$('#kpis .value').forEach((e,i)=>e.textContent = n[i]);
-    const act = $('#activity'); act.innerHTML='';
-    if(!d.data.length) act.innerHTML='<p class="empty">Aucune activité.</p>';
-    d.data.forEach(x=>{
-      act.append(el('div',{class:'row'},
-        el('div',{class:'main'},
-          el('div',{class:'title'}, x.nom || x.device_id),
-          el('div',{class:'meta'},
-            el('span',{},`code ${x.codes?.code || '—'}`),
-            el('span',{},`vu ${ago(x.last_seen)}`))),
-        el('span',{class:`badge ${x.bloque?'danger':'ok'}`}, x.bloque?'Bloqué':'Actif')
-      ));
-    });
-  };
-
-  pages.clients = async (view)=>{
-    view.innerHTML = `<h1>Clients</h1><p class="sub">Recherche, filtres et gestion des appareils.</p>
-      <div class="toolbar">
-        <input type="search" id="q" placeholder="Rechercher nom, device, code…">
-        <div class="seg" id="filters">
-          <button data-f="all" aria-pressed="true">Tous</button>
-          <button data-f="online">En ligne</button>
-          <button data-f="expired">Expirés</button>
-          <button data-f="blocked">Bloqués</button>
-        </div>
-      </div>
-      <div id="clist" class="list"><div class="skel" style="height:60px"></div></div>`;
-    const {data,error} = await db.from('devices').select('*,codes(code,expires_at)').order('created_at',{ascending:false});
-    if(error){ $('#clist').innerHTML = `<p class="empty">Lecture impossible : ${error.message}</p>`; return; }
-    
-    let filter='all', q='';
-    const draw = ()=>{
-      const now = Date.now();
-      const list = data.filter(x=>{
-        const end = x.codes?.expires_at && new Date(x.codes.expires_at) < now;
-        if(filter==='online' && !(x.last_seen && now-new Date(x.last_seen)<300000)) return false;
-        if(filter==='expired' && !end) return false;
-        if(filter==='blocked' && !x.bloque) return false;
-        return `${x.nom||''} ${x.device_id} ${x.codes?.code||''}`.toLowerCase().includes(q);
-      });
-      const box = $('#clist'); box.innerHTML='';
-      if(!list.length){ box.innerHTML='<p class="empty"><div class="ico">🔍</div>Aucun client.</p>'; return; }
-      list.slice(0,200).forEach(x=>{
-        box.append(el('div',{class:'row'},
-          el('div',{class:'main'},
-            el('div',{class:'title'}, x.nom || x.device_id),
-            el('div',{class:'meta'},
-              el('span',{},`code ${x.codes?.code||'—'}`),
-              el('span',{},`exp. ${fmtDate(x.codes?.expires_at)}`),
-              el('span',{},`vu ${ago(x.last_seen)}`))),
-          el('div',{class:'actions'},
-            el('span',{class:`badge ${x.bloque?'danger':'ok'}`}, x.bloque?'Bloqué':'Actif'),
-            el('button',{class:'btn sm',onclick:async(e)=>{
-              const b=e.currentTarget; b.disabled=true;
-              const r = await db.from('devices').update({bloque:!x.bloque}).eq('id',x.id).select();
-              if(r.error||!r.data.length){ b.disabled=false; toast('Échec','err'); return; }
-              x.bloque=!x.bloque; draw();
-            }}, x.bloque?'Débloquer':'Bloquer'))
-          ));
-      });
+    const $  = (s,r=document)=>r.querySelector(s);
+    const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+    const el = (tag,props={},...kids)=>{
+      const n = document.createElement(tag);
+      for(const [k,v] of Object.entries(props)){
+        if(k==='class') n.className=v; else if(k==='text') n.textContent=v; else if(k.startsWith('on')) n[k]=v; else n.setAttribute(k,v);
+      }
+      kids.flat().forEach(k=>k!=null&&n.append(k));
+      return n;
     };
-    
-    $('#q').oninput = e => { q = e.target.value.toLowerCase(); draw(); };
-    $$('#filters button').forEach(b=>{
-      b.onclick = ()=>{
-        $$('#filters button').forEach(x=>x.setAttribute('aria-pressed','false'));
-        b.setAttribute('aria-pressed','true');
-        filter = b.dataset.f; draw();
-      };
-    });
-    draw();
-  };
 
-  pages.codes = async (view)=>{
-    view.innerHTML = `<h1>Codes</h1><p class="sub">Génération et gestion des codes VIP.</p>
-      <div class="card" style="margin-bottom:20px">
-        <h2 style="margin-top:0">Nouveau code</h2>
-        <form id="form-code" class="form-grid c2">
-          <label class="field"><span>Nom du client (facultatif)</span><input name="nom"></label>
-          <label class="field"><span>Durée en jours</span><input name="jours" type="number" min="1" value="30" required></label>
-          <label class="field"><span>Quota en Go (vide = illimité)</span><input name="quota" type="number" min="1" step="any"></label>
-          <label class="field"><span>Appareils autorisés</span><input name="max" type="number" min="1" value="1" required></label>
-          <div class="form-actions" style="grid-column:1/-1">
-            <button class="btn primary">Créer le code</button>
-          </div>
-        </form>
-      </div>
-      <div class="toolbar">
-        <input type="search" id="q-code" placeholder="Rechercher un code ou un nom…">
-      </div>
-      <div id="clist-codes" class="list"><div class="skel" style="height:60px"></div></div>`;
+    const toast = (m,t='ok')=>{ const d=el('div',{class:`toast ${t}`,text:m}); $('#toasts').append(d); setTimeout(()=>d.remove(),3000); };
+    const fmtDate = i=> i? new Date(i).toLocaleDateString('fr-FR') : '—';
+
+    const PAGES = {
+      accueil:   {label:'Accueil',   icon:'🏠'},
+      clients:   {label:'Clients',   icon:'👥'},
+      codes:     {label:'Codes',     icon:'🎟️'},
+      serveurs:  {label:'Serveurs',  icon:'🌐'},
+      generateur:{label:'Générateur',icon:'⚙️'}
+    };
+
+    async function router(){
+      const key = location.hash.slice(1) || 'accueil';
+      state.page = PAGES[key] ? key : 'accueil';
       
-    const form = $('#form-code');
-    const {data, error} = await db.from('codes').select('*').order('created_at',{ascending:false}).limit(100);
-    if(error){ $('#clist-codes').innerHTML = `<p class="empty">Erreur : ${error.message}</p>`; return; }
-    
-    let q='';
-    const draw = ()=>{
-      const list = data.filter(x=>`${x.code} ${x.nom||''}`.toLowerCase().includes(q));
-      const box = $('#clist-codes'); box.innerHTML='';
-      if(!list.length){ box.innerHTML='<p class="empty">Aucun code.</p>'; return; }
-      list.forEach(x=>{
-        box.append(el('div',{class:'row'},
-          el('div',{class:'main'},
-            el('div',{class:'title'}, x.code),
-            el('div',{class:'meta'},
-              el('span',{},x.nom || 'Sans nom'),
-              el('span',{},`exp: ${x.expires_at?fmtDate(x.expires_at):x.jours+' j'}`),
-              el('span',{},`${fmtSize(x.quota_go)} / ${x.max_appareils} app.`))),
-          el('div',{class:'actions'},
-            el('span',{class:`badge ${x.actif?'ok':'off'}`}, x.actif?'Actif':'Inactif'),
-            el('button',{class:'btn sm',onclick:()=>copy(x.code)},'Copier'),
-            el('button',{class:'btn sm',onclick:async(e)=>{
-              const b = e.currentTarget; b.disabled=true;
-              const r = await db.from('codes').update({actif:!x.actif}).eq('id',x.id).select();
-              if(r.error||!r.data.length){ b.disabled=false; toast('Échec','err'); return; }
-              x.actif=!x.actif; draw();
-            }}, x.actif?'Désactiver':'Activer')
-          ));
-      });
-    };
-    
-    $('#q-code').oninput = e => { q = e.target.value.toLowerCase(); draw(); };
-    
-    form.onsubmit = async e => {
-      e.preventDefault();
-      const btn = form.querySelector('button'); btn.disabled=true;
-      const f = new FormData(form);
-      const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      const code = 'TCH-'+[...crypto.getRandomValues(new Uint8Array(12))].map(n=>abc[n%32]).join('');
-      const r = await db.from('codes').insert({
-        code,
-        nom: f.get('nom').trim() || null,
-        jours: +f.get('jours'),
-        quota_go: f.get('quota') ? +f.get('quota') : null,
-        max_appareils: +f.get('max'),
-        created_by: state.user.id
-      });
-      btn.disabled = false;
-      if(r.error) return toast('Erreur : '+r.error.message,'err');
-      toast('Code créé : '+code);
-      form.reset();
+      const navHtml = Object.entries(PAGES).map(([k,p])=>`<a href="#${k}" ${k===state.page?'aria-current="page"':''}><span class="ico">${p.icon}</span>${p.label}</a>`).join('');
+      $('#nav-desktop').innerHTML = navHtml;
+      $('#nav-mobile').innerHTML = navHtml;
+
+      const view = $('#view'); view.innerHTML='';
+      
+      if (state.page === 'accueil') {
+        view.innerHTML = `<h1>Accueil</h1><p class="sub">Vue d'ensemble</p><div class="card">Bienvenue sur le panel ! Le design fonctionne.</div>`;
+      } else {
+        view.innerHTML = `<h1>${PAGES[state.page].label}</h1><p class="sub">Cette page sera bientôt disponible.</p>`;
+      }
+    }
+
+    async function checkAuth(){
+      document.getElementById('debug-info').textContent = "Connexion à la base de données...";
+      const {data:{session}, error} = await db.auth.getSession();
+      
+      if(error) throw new Error("Erreur Auth: " + error.message);
+      
+      if(!session) {
+        document.getElementById('loading-screen').hidden = true;
+        $('#login-wrap').hidden = false;
+        return;
+      }
+      
+      document.getElementById('debug-info').textContent = "Vérification des droits admin...";
+      const {data, error: errAdmin} = await db.from('admins').select('role').eq('user_id',session.user.id).maybeSingle();
+      
+      if(errAdmin) throw new Error("Erreur Admin: " + errAdmin.message + " (As-tu bien lancé le script SQL ?)");
+      if(!data) {
+        await db.auth.signOut();
+        throw new Error("Ce compte n'est pas dans la table 'admins'.");
+      }
+      
+      state.user = session.user;
+      state.role = data.role;
+      
+      $('#status').textContent = `${state.role} — ${session.user.email}`;
+      $('#live-dot').classList.remove('off');
+      document.getElementById('loading-screen').hidden = true;
+      $('#app').hidden = false;
+      
+      if(!location.hash) location.hash = 'accueil';
       router();
-    };
-    
-    draw();
-  };
-
-  const TYPES = {
-    D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'],
-    H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'],
-    S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'],
-    P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'],
-    L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'],
-    U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'],
-    V:['V2Ray / Xray','v2rayJson'],
-    Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'],
-    WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'],
-    RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload']
-  };
-
-  pages.serveurs = async (view)=>{
-    view.innerHTML = `<h1>Serveurs</h1><p class="sub">Ajouter, modifier ou supprimer vos configurations VPN.</p>
-      <div class="card" style="margin-bottom:20px">
-        <form id="form-srv">
-          <div class="form-grid c2" style="margin-bottom:14px">
-            <label class="field"><span>Protocole</span><select name="type" id="srv-type"></select></label>
-          </div>
-          <div id="srv-fields" class="form-grid c2"></div>
-          <div class="form-actions">
-            <button class="btn primary" id="srv-submit">Enregistrer</button>
-            <button type="button" class="btn" id="srv-cancel" hidden>Annuler</button>
-          </div>
-        </form>
-      </div>
-      <div id="srv-list" class="list"><div class="skel" style="height:60px"></div></div>`;
-      
-    const form = $('#form-srv'), select = $('#srv-type'), fields = $('#srv-fields'), list = $('#srv-list');
-    let editing = null;
-    
-    Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
-    
-    function drawFields(values={}){
-      fields.innerHTML='';
-      ['Name','MyServer','Flag',...TYPES[select.value][1].split(' ')].forEach(k=>{
-        const label = document.createElement('label'), big = /ayload|Json|Headers/.test(k);
-        const i = document.createElement(big?'textarea':'input');
-        label.className = 'field';
-        label.innerHTML = `<span>${k==='Name'?'Nom affiché':k==='MyServer'?'Pays ou description':k==='Flag'?'Drapeau':k} ${k==='Name'?'<span class="req">*</span>':''}</span>`;
-        i.name = k; i.value = values[k] || ''; i.required = k==='Name'; i.autocomplete='off';
-        if(k==='Flag') i.placeholder = 'ex: 🇫🇷';
-        label.append(i);
-        fields.append(label);
-      });
     }
-    
-    select.onchange = () => drawFields(Object.fromEntries(new FormData(form))); 
-    drawFields();
-    
-    async function load(){
-      const {data,error} = await db.from('servers').select('*').order('id');
-      if(error) return list.innerHTML = `<p class="empty">Erreur : ${error.message}</p>`;
-      list.innerHTML = '';
-      if(!data.length) return list.innerHTML = '<p class="empty">Aucun serveur configuré.</p>';
-      data.forEach(x=>{
-        list.append(el('div',{class:'row'},
-          el('div',{class:'main'},
-            el('div',{class:'title'}, `${x.data.Flag||''} ${x.nom}`),
-            el('div',{class:'meta'}, `${TYPES[x.type]?.[0] || x.type} — ${x.data.MyServer||''}`)),
-          el('div',{class:'actions'},
-            el('button',{class:'btn sm',onclick:()=>{
-              editing = x.id; select.value = x.type; drawFields(x.data); scrollTo(0,0);
-              $('#srv-submit').textContent = 'Mettre à jour'; $('#srv-cancel').hidden = false;
-            }},'Modifier'),
-            el('button',{class:'btn sm danger',onclick:async()=>{
-              if(!await confirmDialog('Supprimer ce serveur ?')) return;
-              const r = await db.from('servers').delete().eq('id',x.id);
-              if(r.error) return toast(r.error.message,'err');
-              load(); toast('Serveur supprimé');
-            }},'Suppr.')
-          )));
-      });
-    }
-    
-    $('#srv-cancel').onclick = ()=>{
-      editing = null; form.reset(); drawFields(); 
-      $('#srv-submit').textContent = 'Enregistrer'; $('#srv-cancel').hidden = true;
-    };
-    
-    form.onsubmit = async e => {
+
+    window.addEventListener('hashchange', router);
+
+    $('#login').onsubmit = async (e) => {
       e.preventDefault();
-      const btn = $('#srv-submit'); btn.disabled = true;
-      const values = Object.fromEntries(new FormData(form));
-      const type = values.type; delete values.type;
-      
-      if(type==='V'){ try{ JSON.parse(values.v2rayJson); }catch{ btn.disabled=false; return toast('JSON invalide pour V2Ray','err'); } }
-      
-      const row = { nom: values.Name, type, data: values, created_by: state.user.id };
-      const r = await (editing ? db.from('servers').update(row).eq('id',editing) : db.from('servers').insert(row));
-      btn.disabled = false;
-      
-      if(r.error) return toast('Échec : '+r.error.message,'err');
-      editing = null; form.reset(); drawFields();
-      $('#srv-submit').textContent = 'Enregistrer'; $('#srv-cancel').hidden = true;
-      toast('Serveur enregistré'); load();
+      const btn = $('#login-btn'); btn.disabled = true; btn.textContent = 'Connexion...';
+      const { error } = await db.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#password').value });
+      btn.disabled = false; btn.textContent = 'Se connecter';
+      if(error) $('#login-msg').textContent = error.message;
+      else { $('#login-wrap').hidden = true; document.getElementById('loading-screen').hidden = false; checkAuth(); }
     };
-    
-    load();
-  };
 
-  pages.generateur = async (view)=>{
-    view.innerHTML = `<h1>Générateur</h1><p class="sub">Créer le fichier JSON final de configuration.</p>
-      <div class="card" style="margin-bottom:20px">
-        <div class="form-grid c2">
-          <label class="field"><span>Version</span><input id="gen-ver" value="1.0"></label>
-          <label class="field"><span>Notes de mise à jour</span><input id="gen-notes" value="Mise à jour des serveurs"></label>
-        </div>
-        <div class="form-actions">
-          <button class="btn primary" id="gen-btn">Générer le JSON</button>
-          <button class="btn" id="gen-copy" disabled>Copier</button>
-          <button class="btn" id="gen-dl" disabled>Télécharger</button>
-          <button class="btn" id="gen-save" disabled>Sauvegarder dans l'historique</button>
-        </div>
-      </div>
-      <textarea id="gen-out" rows="15" readonly style="width:100%" placeholder="Le résultat apparaîtra ici..."></textarea>`;
-      
-    const out = $('#gen-out'), btn = $('#gen-btn'), btnCopy = $('#gen-copy'), btnDl = $('#gen-dl'), btnSave = $('#gen-save');
-    const REQUIRED = 'ServerIP ProxyIP ProxyPort ServerUser ServerPass ServerPort SSLPort Payload SNI SlowChave NameServer SlowDns udpserver udpauth udpobfs udpbuffer udpdown udpup v2rayJson hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload rtHost rtPort rtPayload'.split(' ');
-    let currentPayload = null;
-    
-    btn.onclick = async () => {
-      btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Génération...';
-      const {data,error} = await db.from('servers').select('*').order('id');
-      btn.disabled = false; btn.textContent = 'Générer le JSON';
-      if(error) return toast(error.message,'err');
-      if(!data.length) return toast('Ajoutez d’abord un serveur.','warn');
-      
-      const Servers = data.map(x=>{
-        const o = {Name:'', MyServer:'', Flag:''};
-        REQUIRED.forEach(k=>o[k]='');
-        Object.entries(x.data).forEach(([k,v])=>{ if(v!=='') o[k]=v; });
-        ['S','P','H','D','L','V','U','Y','WS','RT'].forEach(t=>o['ZacDevz'+t] = (x.type===t));
-        return o;
-      });
-      
-      currentPayload = {Version: $('#gen-ver').value, ReleaseNotes: $('#gen-notes').value, Servers};
-      out.value = JSON.stringify(currentPayload, null, 2);
-      btnCopy.disabled = false; btnDl.disabled = false; btnSave.disabled = false;
-      toast('Configuration générée');
-    };
-    
-    btnCopy.onclick = () => copy(out.value);
-    btnDl.onclick = () => { download(`config-${$('#gen-ver').value}.json`, out.value); toast('Téléchargé'); };
-    btnSave.onclick = async () => {
-      if(!currentPayload) return;
-      btnSave.disabled = true;
-      const r = await db.from('releases').insert({
-        version: currentPayload.Version,
-        notes: currentPayload.ReleaseNotes,
-        payload: currentPayload,
-        created_by: state.user.id
-      });
-      btnSave.disabled = false;
-      if(r.error) return toast(r.error.message,'err');
-      toast('Sauvegardé dans l\'historique');
-    };
-  };
+    checkAuth();
 
-  pages.admins = async (view)=>{
-    view.innerHTML = `<h1>Admins & Revendeurs</h1><p class="sub">Gérer les accès au panel (réservé aux admins).</p>
-      <div class="card" style="margin-bottom:20px">
-        <form id="form-adm">
-          <label class="field"><span>User ID (UUID de l'utilisateur Supabase)</span><input name="uid" required></label>
-          <label class="field"><span>Rôle</span>
-            <select name="role">
-              <option value="revendeur">Revendeur (lecture seule)</option>
-              <option value="admin">Admin (accès total)</option>
-            </select>
-          </label>
-          <div class="form-actions"><button class="btn primary">Ajouter l'accès</button></div>
-        </form>
-      </div>
-      <div id="adm-list" class="list"></div>`;
-      
-    const list = $('#adm-list');
-    const draw = async () => {
-      const {data,error} = await db.from('admins').select('*');
-      if(error) return list.innerHTML = `<p class="empty">${error.message}</p>`;
-      list.innerHTML = '';
-      data.forEach(x=>{
-        list.append(el('div',{class:'row'},
-          el('div',{class:'main'},
-            el('div',{class:'title'}, x.user_id),
-            el('div',{class:'meta'}, `Depuis le ${fmtDate(x.created_at)}`)),
-          el('div',{class:'actions'},
-            el('span',{class:'badge ok'}, x.role),
-            el('button',{class:'btn sm danger',onclick:async()=>{
-              if(x.user_id === state.user.id) return toast('Impossible de supprimer votre propre compte.','err');
-              if(!await confirmDialog('Révoquer cet accès ?')) return;
-              await db.from('admins').delete().eq('user_id',x.user_id);
-              draw(); toast('Accès révoqué');
-            }},'Suppr.')
-          )));
-      });
-    };
-    
-    $('#form-adm').onsubmit = async e => {
-      e.preventDefault();
-      const f = new FormData(e.target);
-      const r = await db.from('admins').insert({user_id: f.get('uid'), role: f.get('role')});
-      if(r.error) return toast(r.error.message, 'err');
-      e.target.reset(); draw(); toast('Accès ajouté');
-    };
-    draw();
-  };
-
-  function renderParametres(view){
-    view.innerHTML = `<h1>Paramètres</h1><p class="sub">Configuration de votre panel.</p>
-      <div class="card" style="margin-bottom:20px">
-        <h3>Thème</h3>
-        <div class="seg" style="display:inline-flex;margin-top:10px">
-          <button onclick="document.documentElement.dataset.theme='light'">Clair</button>
-          <button onclick="document.documentElement.dataset.theme='dark'">Sombre</button>
-          <button onclick="delete document.documentElement.dataset.theme">Auto</button>
-        </div>
-      </div>
-      <div class="card">
-        <h3>Session</h3>
-        <p class="sub">Connecté en tant que <strong>${state.user.email}</strong> (${state.role})</p>
-        <button class="btn danger" onclick="db.auth.signOut().then(()=>location.reload())">Se déconnecter</button>
+  } catch (e) {
+    document.getElementById('loading-screen').innerHTML = `
+      <div style="color:var(--danger);text-align:center;padding:20px;">
+        <strong>Erreur détectée</strong><br><br>
+        ${e.message}
       </div>`;
   }
-
-  window.addEventListener('hashchange', router);
-
-  $('#login').onsubmit = async (e) => {
-    e.preventDefault();
-    const btn = $('#login-btn'); btn.disabled = true; btn.textContent = 'Connexion...';
-    const { error } = await db.auth.signInWithPassword({
-      email: $('#email').value.trim(),
-      password: $('#password').value
-    });
-    btn.disabled = false; btn.textContent = 'Se connecter';
-    if(error) $('#login-msg').textContent = error.message;
-    else checkAuth();
-  };
-
-  checkAuth();
-
-} catch (error) {
-  // Affiche l'erreur à l'écran si le script plante
-  document.getElementById('loading-screen').innerHTML = `
-    <div style="color:var(--danger);font-size:16px;font-weight:bold;">Erreur de chargement</div>
-    <div style="color:var(--soft);font-size:14px;text-align:center;max-width:300px;">${error.message}</div>
-    <button onclick="location.reload(true)" style="margin-top:10px;padding:10px;border-radius:8px;border:0;background:var(--go);color:white;font-weight:bold;">Réessayer</button>
-  `;
 }
 </script>
 </body>
