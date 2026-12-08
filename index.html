@@ -60,6 +60,8 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 .input-group input:focus, .input-group select:focus { border-color: var(--primary); }
 .grid-2 { display: grid; grid-template-columns: 1fr; gap: 16px; }
 @media(min-width: 640px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+.grid-3 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media(min-width: 640px) { .grid-3 { grid-template-columns: 1fr 1fr 1fr; } }
 .list-item { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .item-info p { font-weight: 600; font-size: 14px; }
 .item-info small { color: var(--text-muted); font-size: 12px; display: block; margin-top: 4px; }
@@ -156,7 +158,6 @@ async function renderDevices() {
     <div class="page-header"><h1>Appareils</h1><p>Validité et codes d'activation</p></div>
     <div class="input-group" style="margin-bottom:20px;"><input type="search" placeholder="Rechercher..." id="search-device"></div>
     <div id="devices-list"></div>`;
-  // On joint la table devices et la table codes pour voir quel code a été utilisé sur quel appareil
   const { data: devices } = await db.from('devices').select('*, codes(code, expires_at)').order('created_at', {ascending: false});
   const drawList = (filter='') => {
     const list = $('#devices-list'); list.innerHTML = '';
@@ -220,48 +221,60 @@ window.editServer = (s) => { $('#srv-id').value = s.id; $('#srv-name').value = s
 window.resetServerForm = () => { $('#server-form').reset(); $('#srv-id').value = ''; $('#srv-submit').textContent = 'Enregistrer'; $('#srv-cancel').style.display = 'none'; };
 window.deleteServer = async (id) => { if (!confirm('Supprimer ce serveur ?')) return; await db.from('servers').delete().eq('id', id); showToast('Serveur supprimé'); renderConfigs(); };
 
-// --- CLIENTS (Codes + Attribution) ---
+// --- CLIENTS ---
 async function renderClients() {
   $('#page-content').innerHTML = `
-    <div class="page-header"><h1>Gestion Clients</h1><p>Codes d'accès et attribution</p></div>
+    <div class="page-header"><h1>Gestion Clients</h1><p>Générer et modifier les accès</p></div>
     <div class="card">
-      <div class="card-header"><h3>Générer des codes</h3></div>
+      <div class="card-header"><h3>Nouveau client / Vente de code</h3></div>
       <form id="code-form">
-        <div class="grid-2">
-          <div class="input-group"><label>Quantité</label><input type="number" id="code-qte" value="1" min="1" max="100" required></div>
+        <div class="grid-3">
+          <div class="input-group"><label>Nom du client (optionnel)</label><input id="code-nom" placeholder="Ex: Lamin"></div>
+          <div class="input-group">
+            <label>Serveur VPN</label>
+            <select id="code-server" required>
+              <option value="">Sélectionnez un serveur...</option>
+            </select>
+          </div>
           <div class="input-group"><label>Durée (jours)</label><input type="number" id="code-jours" value="30" required></div>
-          <div class="input-group"><label>Nom (optionnel)</label><input id="code-nom"></div>
+          <div class="input-group"><label>Quota (Go) (vide = illimité)</label><input type="number" id="code-quota" placeholder="Illimité"></div>
+          <div class="input-group"><label>Appareils max</label><input type="number" id="code-max" value="1" required></div>
           <div class="input-group"><label>Coût en crédits</label><input type="number" id="code-cost" value="1" min="0" required></div>
         </div>
-        <button type="submit" class="btn btn-primary" id="code-btn">Générer</button>
+        <button type="submit" class="btn btn-primary" id="code-btn">Créer le code client</button>
         <button type="button" class="btn" style="background:var(--bg-hover);" id="csv-btn">Export CSV</button>
       </form>
     </div>
-    <div class="card"><div class="card-header"><h3>Liste des codes</h3></div><div id="codes-list"></div></div>`;
-  
+    <div class="card"><div class="card-header"><h3>Liste des clients & codes</h3></div><div id="codes-list"></div></div>`;
+
+  const { data: servers } = await db.from('servers').select('id, nom, type, data');
+  const serverSelect = $('#code-server');
+  if(servers) {
+    servers.forEach(s => serverSelect.add(new Option(`${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})`, s.id)));
+  }
+
   let codesData = [];
   const load = async () => {
-    // On joint la table servers et on regarde si device_activated_id est rempli
     let req = db.from('codes').select('*, servers(nom, type)').order('created_at', {ascending: false}).limit(100);
     if (state.role === 'revendeur') req = req.eq('created_by', state.user.id);
     const { data } = await req;
     codesData = data || [];
     const list = $('#codes-list');
-    if (codesData.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun code.</p>';
+    if (codesData.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun code généré.</p>';
     
     list.innerHTML = codesData.map(c => `
       <div class="list-item">
         <div class="item-info">
           <p>${c.code}</p>
-          <small>${c.nom || 'Sans nom'} • ${c.jours}j • ${c.cost || 1} crédit(s)</small>
+          <small>Client: ${c.nom || 'Anonyme'} • ${c.jours}j</small>
           <div style="margin-top:6px;">
             <span class="badge ${c.actif ? 'badge-success' : 'badge-danger'}">${c.actif ? 'Actif' : 'Inactif'}</span>
-            ${c.is_used ? `<span class="badge badge-danger">Utilisé par: ${c.device_activated_id}</span>` : '<span class="badge badge-warning">Non utilisé</span>'}
-            ${c.server_id ? `<span class="badge badge-blue">Serveur: ${c.servers?.nom || 'Assigné'}</span>` : ''}
+            ${c.is_used ? `<span class="badge badge-danger">Utilisé (${c.device_activated_id})</span>` : '<span class="badge badge-warning">Non utilisé</span>'}
+            <span class="badge badge-blue">${c.servers?.nom || 'Serveur'}</span>
           </div>
         </div>
         <div class="item-actions">
-          ${!c.is_used ? `<button class="btn btn-sm btn-primary" onclick="openAttributionModal('${c.id}')">Attribuer</button>` : ''}
+          <button class="btn btn-sm btn-primary" onclick="openEditClient('${c.id}')">Modifier</button>
           ${c.is_used ? `<button class="btn btn-sm" style="background:var(--bg-hover);" onclick="resetCode('${c.id}')">Réinitialiser</button>` : ''}
           <button class="btn btn-sm" style="background:var(--bg-hover);" onclick="copyCode('${c.code}')">Copier</button>
           <button class="btn btn-sm btn-danger" onclick="toggleCode('${c.id}', ${c.actif})">${c.actif ? 'Désactiver' : 'Activer'}</button>
@@ -271,73 +284,80 @@ async function renderClients() {
   
   $('#code-form').onsubmit = async (e) => {
     e.preventDefault(); const btn = $('#code-btn'); btn.disabled = true;
-    const qte = +$('#code-qte').value; const cost = +$('#code-cost').value;
-    if (state.role === 'revendeur' && state.credits < (qte * cost)) { btn.disabled = false; return showToast('Crédits insuffisants !', 'err'); }
-    const toInsert = []; const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    for(let i = 0; i < qte; i++) {
-      toInsert.push({ code: 'TCH-' + [...crypto.getRandomValues(new Uint8Array(12))].map(n => abc[n%32]).join(''), nom: $('#code-nom').value || null, jours: +$('#code-jours').value, cost, max_appareils: 1, created_by: state.user.id });
-    }
-    const { error } = await db.from('codes').insert(toInsert);
+    const cost = +$('#code-cost').value;
+    if (state.role === 'revendeur' && state.credits < cost) { btn.disabled = false; return showToast('Crédits insuffisants !', 'err'); }
+    const serverId = +$('#code-server').value;
+    const jours = +$('#code-jours').value;
+    const quota = $('#code-quota').value ? +$('#code-quota').value : null;
+    const max = +$('#code-max').value;
+    const expiresAt = new Date(); expiresAt.setDate(expiresAt.getDate() + jours);
+    const token = 'TKN-' + Math.random().toString(36).substring(2, 15).toUpperCase();
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const codeStr = 'TCH-' + [...crypto.getRandomValues(new Uint8Array(12))].map(n => abc[n%32]).join('');
+
+    const row = { code: codeStr, nom: $('#code-nom').value || null, jours, quota_go: quota, max_appareils: max, server_id: serverId, expires_at: expiresAt.toISOString(), token, cost, created_by: state.user.id };
+    const { error } = await db.from('codes').insert(row);
     btn.disabled = false; if (error) return showToast(error.message, 'err');
-    if (state.role === 'revendeur') { state.credits -= (qte * cost); await db.from('admins').update({ credits: state.credits }).eq('user_id', state.user.id); }
-    showToast(`${qte} code(s) généré(s)`); load();
+    if (state.role === 'revendeur') { state.credits -= cost; await db.from('admins').update({ credits: state.credits }).eq('user_id', state.user.id); }
+    showToast('Client créé avec succès !'); $('#code-nom').value = ''; load();
   };
   
   $('#csv-btn').onclick = () => { const csv = "Code,Nom,Jours,Actif\n" + codesData.map(c => `${c.code},${c.nom || ''},${c.jours},${c.actif}`).join("\n"); const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); const a = document.createElement('a'); a.href = url; a.download = 'codes.csv'; a.click(); URL.revokeObjectURL(url); };
   load();
 }
-window.copyCode = (code) => { navigator.clipboard.writeText(code); showToast('Copié !'); };
-window.toggleCode = async (id, actif) => { await db.from('codes').update({ actif: !actif }).eq('id', id); showToast('Statut mis à jour'); renderClients(); };
-window.resetCode = async (id) => { 
-  if(!confirm("Réinitialiser ce code ? Le client actuel sera déconnecté et le code pourra être réutilisé.")) return;
-  await db.from('codes').update({ is_used: false, device_activated_id: null }).eq('id', id); 
-  showToast('Code réinitialisé'); renderClients(); 
-};
 
-// --- MODAL D'ATTRIBUTION ---
-window.openAttributionModal = async (codeId) => {
+// --- MODAL DE MODIFICATION CLIENT ---
+window.openEditClient = async (codeId) => {
+  const { data: code } = await db.from('codes').select('*').eq('id', codeId).single();
   const { data: servers } = await db.from('servers').select('id, nom, type, data');
+  
   document.getElementById('modal-container').innerHTML = `
-    <div class="modal-overlay" id="attrib-modal">
+    <div class="modal-overlay" id="edit-modal">
       <div class="modal-content">
-        <div class="modal-header"><h3>Attribuer la configuration</h3><span class="modal-close" onclick="document.getElementById('attrib-modal').remove()">✕</span></div>
-        <form id="attrib-form">
-          <input type="hidden" id="attrib-code-id" value="${codeId}">
-          <div class="input-group">
-            <label>Serveur VPN (Configuration)</label>
-            <select id="attrib-server" required>
-              <option value="">Sélectionnez un serveur...</option>
-              ${servers.map(s => `<option value="${s.id}">${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})</option>`).join('')}
-            </select>
-          </div>
+        <div class="modal-header"><h3>Modifier le client</h3><span class="modal-close" onclick="document.getElementById('edit-modal').remove()">✕</span></div>
+        <form id="edit-form">
+          <input type="hidden" id="edit-id" value="${code.id}">
           <div class="grid-2">
-            <div class="input-group"><label>Durée (jours)</label><input type="number" id="attrib-jours" value="30" required></div>
-            <div class="input-group"><label>Quota (Go) (vide = illimité)</label><input type="number" id="attrib-quota" placeholder="Illimité"></div>
-            <div class="input-group"><label>Appareils max</label><input type="number" id="attrib-max" value="1" required></div>
+            <div class="input-group"><label>Nom du client</label><input id="edit-nom" value="${code.nom || ''}"></div>
+            <div class="input-group">
+              <label>Serveur VPN</label>
+              <select id="edit-server">
+                ${servers.map(s => `<option value="${s.id}" ${s.id === code.server_id ? 'selected' : ''}>${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})</option>`).join('')}
+              </select>
+            </div>
+            <div class="input-group"><label>Durée totale (jours)</label><input type="number" id="edit-jours" value="${code.jours}" required></div>
+            <div class="input-group"><label>Quota (Go)</label><input type="number" id="edit-quota" value="${code.quota_go || ''}" placeholder="Illimité"></div>
+            <div class="input-group"><label>Appareils max</label><input type="number" id="edit-max" value="${code.max_appareils}" required></div>
+            <div class="input-group"><label>Date d'expiration</label><input type="date" id="edit-expires" value="${code.expires_at ? code.expires_at.split('T')[0] : ''}" required></div>
           </div>
-          <button type="submit" class="btn btn-primary" style="width:100%; margin-top:10px;">Confirmer l'attribution</button>
+          <button type="submit" class="btn btn-primary" style="width:100%; margin-top:10px;">Enregistrer les modifications</button>
         </form>
       </div>
     </div>`;
-  
-  document.getElementById('attrib-form').onsubmit = async (e) => {
-    e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Attribution...';
-    const serverId = document.getElementById('attrib-server').value;
-    const jours = +document.getElementById('attrib-jours').value;
-    const quota = document.getElementById('attrib-quota').value ? +document.getElementById('attrib-quota').value : null;
-    const max = +document.getElementById('attrib-max').value;
-    const expiresAt = new Date(); expiresAt.setDate(expiresAt.getDate() + jours);
-    const token = 'TKN-' + Math.random().toString(36).substring(2, 15).toUpperCase();
+
+  document.getElementById('edit-form').onsubmit = async (e) => {
+    e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Enregistrement...';
+    
+    const newExpires = new Date(document.getElementById('edit-expires').value).toISOString();
     
     const { error } = await db.from('codes').update({
-      server_id: serverId, jours: jours, quota_go: quota, max_appareils: max, expires_at: expiresAt.toISOString(), token: token
+      nom: document.getElementById('edit-nom').value || null,
+      server_id: +document.getElementById('edit-server').value,
+      jours: +document.getElementById('edit-jours').value,
+      quota_go: document.getElementById('edit-quota').value ? +document.getElementById('edit-quota').value : null,
+      max_appareils: +document.getElementById('edit-max').value,
+      expires_at: newExpires
     }).eq('id', codeId);
     
-    btn.disabled = false; btn.textContent = 'Confirmer l\'attribution';
+    btn.disabled = false; btn.textContent = 'Enregistrer les modifications';
     if (error) return showToast(error.message, 'err');
-    showToast('Code attribué avec succès !'); document.getElementById('attrib-modal').remove(); renderClients();
+    showToast('Client modifié avec succès !'); document.getElementById('edit-modal').remove(); renderClients();
   };
 };
+
+window.copyCode = (code) => { navigator.clipboard.writeText(code); showToast('Copié !'); };
+window.toggleCode = async (id, actif) => { await db.from('codes').update({ actif: !actif }).eq('id', id); showToast('Statut mis à jour'); renderClients(); };
+window.resetCode = async (id) => { if(!confirm("Réinitialiser ce code ?")) return; await db.from('codes').update({ is_used: false, device_activated_id: null }).eq('id', id); showToast('Code réinitialisé'); renderClients(); };
 
 // --- ADMIN ---
 async function renderAdmin() {
@@ -346,7 +366,7 @@ async function renderAdmin() {
     <div class="card">
       <div class="card-header"><h3>Staff & Revendeurs</h3></div>
       <form id="admin-form" style="margin-bottom:20px;">
-        <div class="grid-2">
+        <div class="grid-3">
           <div class="input-group"><label>User ID (UUID Supabase)</label><input id="adm-uid" required></div>
           <div class="input-group"><label>Rôle</label><select id="adm-role"><option value="revendeur">Revendeur</option><option value="admin">Admin</option></select></div>
           <div class="input-group"><label>Crédits initiaux</label><input type="number" id="adm-credits" value="0" min="0"></div>
