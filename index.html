@@ -109,7 +109,83 @@ else{
     };
     load();
   }
+  const SSH='ServerIP ServerPort ServerUser ServerPass';
+  const TYPES={
+    D:['SSH direct',SSH+' Payload'],H:['SSH + proxy',SSH+' ProxyIP ProxyPort Payload'],
+    S:['SSH + SSL/SNI',SSH+' SSLPort SNI'],P:['SSH + SSL + payload',SSH+' SSLPort SNI Payload'],
+    L:['SlowDNS',SSH+' SlowChave NameServer SlowDns'],
+    U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'],
+    V:['V2Ray / Xray','v2rayJson'],Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'],
+    WS:['SSH WebSocket',SSH+' wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'],
+    RT:['SSH request',SSH+' rtHost rtPort rtPayload']};
+  const REQUIRED='ServerIP ProxyIP ProxyPort ServerUser ServerPass ServerPort SSLPort Payload SNI SlowChave NameServer SlowDns udpserver udpauth udpobfs udpbuffer udpdown udpup v2rayJson'.split(' ');
+  const message=(box,text)=>{box.querySelector('[role=status]').textContent=text;};
+  async function servers(){
+    const box=el('view');
+    box.innerHTML='<h1>Serveurs</h1><form><label>Protocole<select name="type"></select></label><div></div><button class="btn">Enregistrer</button></form><p role="status"></p><section></section>';
+    const form=box.querySelector('form'),select=form.type,fields=form.querySelector('div'),list=box.querySelector('section');
+    Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
+    let editing=null;
+    function draw(values={}){
+      fields.replaceChildren();
+      ['Name','MyServer','Flag',...TYPES[select.value][1].split(' ')].forEach(k=>{
+        const label=document.createElement('label'),big=/ayload|Json|Headers/.test(k);
+        const i=document.createElement(big?'textarea':'input');
+        label.textContent={Name:'Nom affiché',MyServer:'Pays ou description',Flag:'Drapeau'}[k]||k;
+        i.name=k;i.value=values[k]||'';i.required=k==='Name';i.autocomplete='off';
+        i.style.cssText='display:block;width:100%';label.append(i);fields.append(label);
+      });
+    }
+    select.onchange=()=>draw(Object.fromEntries(new FormData(form)));draw();
+    async function load(){
+      const {data,error}=await db.from('servers').select('*').order('id');
+      if(error)return message(box,'Lecture impossible : '+error.message);
+      list.replaceChildren();
+      data.forEach(x=>{
+        const p=document.createElement('p');p.className='empty';p.textContent=x.nom+' | '+TYPES[x.type]?.[0]+' ';
+        const add=(label,fn)=>{const b=document.createElement('button');b.className='btn';b.textContent=label;b.onclick=fn;p.append(b,' ');};
+        add('Modifier',()=>{editing=x.id;select.value=x.type;draw(x.data);scrollTo(0,0);});
+        add('Supprimer',async()=>{
+          if(!confirm('Supprimer '+x.nom+' ?'))return;
+          const r=await db.from('servers').delete().eq('id',x.id);
+          if(r.error)return message(box,r.error.message);
+          if(editing===x.id)editing=null;load();
+        });
+        list.append(p);
+      });
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const values=Object.fromEntries(new FormData(form)),type=values.type;delete values.type;
+      if(type==='V'){try{JSON.parse(values.v2rayJson);}catch{return message(box,'v2rayJson n’est pas un JSON valide.');}}
+      const row={nom:values.Name,type,data:values};
+      const r=await(editing?db.from('servers').update(row).eq('id',editing):db.from('servers').insert(row));
+      if(r.error)return message(box,'Échec : '+r.error.message);
+      editing=null;form.reset();draw();message(box,'Serveur enregistré.');load();
+    };
+    load();
+  }
+  async function generator(){
+    const box=el('view');
+    box.innerHTML='<h1>Générateur</h1><label>Version<input id="version" value="1.0"></label><label>Note de mise à jour<input id="notes" value="Mise à jour des serveurs"></label><button class="btn">Générer</button><p role="status"></p><textarea readonly rows="14" style="width:100%"></textarea>';
+    const out=box.querySelector('textarea');
+    box.querySelector('button').onclick=async()=>{
+      const {data,error}=await db.from('servers').select('*').order('id');
+      if(error)return message(box,error.message);
+      if(!data.length)return message(box,'Ajoutez d’abord un serveur.');
+      const Servers=data.map(x=>{
+        const o={Name:'',MyServer:'',Flag:''};REQUIRED.forEach(k=>o[k]='');
+        Object.entries(x.data).forEach(([k,v])=>{if(v!=='')o[k]=v;});
+        ['S','P','H','D','L','V','U','Y','WS','RT'].forEach(t=>o['ZacDevz'+t]=x.type===t);
+        return o;
+      });
+      out.value=JSON.stringify({Version:box.querySelector('#version').value,ReleaseNotes:box.querySelector('#notes').value,Servers},null,2);
+      message(box,Servers.length+' serveur(s). JSON en clair : ne le partagez pas.');
+    };
+  }
   async function fill(){
+    if(!el('app').hidden&&location.hash==='#serveurs')return servers();
+    if(!el('app').hidden&&location.hash==='#generateur')return generator();
     const page=location.hash.slice(1)||'accueil';
     if(page==='codes'&&!el('app').hidden)return codes();
     if(el('app').hidden||!['accueil','clients'].includes(page))return;
