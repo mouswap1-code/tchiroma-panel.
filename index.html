@@ -5,11 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#090e17">
 <title>Tchiroma VPN — Panel</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-/* ... (Le CSS reste exactement le même que le précédent, je le remets ici pour que tu aies le code complet) ... */
 :root { --bg: #090e17; --bg-card: #111827; --bg-hover: #1f2937; --border: #1f2937; --text: #f3f4f6; --text-muted: #9ca3af; --primary: #0ea5e9; --primary-hover: #0284c7; --danger: #ef4444; --success: #10b981; --sidebar-width: 260px; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 body { font-family: 'Inter', sans-serif; background-color: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; display: flex; min-height: 100vh; }
@@ -67,7 +64,7 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 .item-info p { font-weight: 600; font-size: 14px; }
 .item-info small { color: var(--text-muted); font-size: 12px; display: block; margin-top: 4px; }
 .item-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+.badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-block; }
 .badge-success { background: rgba(16, 185, 129, 0.1); color: var(--success); }
 .badge-danger { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
 .badge-warning { background: rgba(245, 158, 11, 0.1); color: #f59e0b; }
@@ -82,13 +79,12 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; }
 .toast { background: var(--bg-card); color: var(--text); border: 1px solid var(--border); padding: 12px 16px; border-radius: 8px; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-left: 4px solid var(--primary); }
 .toast.error { border-left-color: var(--danger); }
-
-/* Modal Styles */
-.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 10000; padding: 20px; }
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 10000; padding: 20px; }
 .modal-content { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 500px; padding: 24px; max-height: 90vh; overflow-y: auto; }
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .modal-header h3 { font-size: 18px; }
 .modal-close { font-size: 20px; color: var(--text-muted); cursor: pointer; }
+.code-box { background: var(--bg); border: 1px dashed var(--border); padding: 12px; border-radius: 8px; font-family: monospace; font-size: 12px; color: var(--success); word-break: break-all; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -106,26 +102,15 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 
 <div id="app" class="hidden" style="display:flex; width:100%;">
   <nav class="sidebar" id="sidebar">
-    <div class="sidebar-header">
-      <div class="logo-icon">🛡️</div>
-      <div><h1>Tchiroma VPN</h1><small>Panneau de contrôle</small></div>
-    </div>
+    <div class="sidebar-header"><div class="logo-icon">🛡️</div><div><h1>Tchiroma VPN</h1><small>Panneau de contrôle</small></div></div>
     <div class="sidebar-nav" id="nav-links"></div>
     <div class="sidebar-footer">
-      <div class="user-profile">
-        <div class="user-avatar" id="user-avatar">A</div>
-        <div class="user-info"><p id="user-email">admin@...</p><small id="user-role">Admin</small></div>
-      </div>
+      <div class="user-profile"><div class="user-avatar" id="user-avatar">A</div><div class="user-info"><p id="user-email">admin@...</p><small id="user-role">Admin</small></div></div>
       <button class="btn btn-danger btn-sm" style="width:100%; margin-top:12px;" onclick="db.auth.signOut().then(()=>location.reload())">Déconnexion</button>
     </div>
   </nav>
-
   <div class="main-content">
-    <header class="mobile-header">
-      <button class="menu-btn" id="open-sidebar">☰</button>
-      <h2>🛡️ Tchiroma VPN</h2>
-      <div style="width:24px;"></div>
-    </header>
+    <header class="mobile-header"><button class="menu-btn" id="open-sidebar">☰</button><h2>🛡️ Tchiroma VPN</h2><div style="width:24px;"></div></header>
     <main id="page-content" class="page"></main>
   </div>
 </div>
@@ -142,16 +127,12 @@ const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const el = (t,p={},...k)=>{const n=document.createElement(t);for(const[a,b]of Object.entries(p)){if(a==='class')n.className=b;else if(a==='html')n.innerHTML=b;else if(a==='text')n.textContent=b;else if(a.startsWith('on'))n[a]=b;else n.setAttribute(a,b)}k.flat().forEach(c=>c!=null&&n.append(c));return n};
 
-function showToast(msg, type='ok') {
-  const t = el('div', {class: `toast ${type === 'err' ? 'error' : ''}`, text: msg});
-  $('#toast-container').append(t);
-  setTimeout(() => t.remove(), 3000);
-}
+function showToast(msg, type='ok') { const t = el('div', {class: `toast ${type === 'err' ? 'error' : ''}`, text: msg}); $('#toast-container').append(t); setTimeout(() => t.remove(), 3000); }
 
 $('#open-sidebar').onclick = () => $('#sidebar').classList.add('open');
 $('#sidebar').onclick = (e) => { if (e.target === $('#sidebar')) $('#sidebar').classList.remove('open'); };
 
-// --- PAGE: DASHBOARD ---
+// --- DASHBOARD ---
 async function renderDashboard() {
   $('#page-content').innerHTML = `
     <div class="page-header"><h1>Tableau de bord</h1><p>Vue d'ensemble de votre réseau</p></div>
@@ -159,8 +140,7 @@ async function renderDashboard() {
       <div class="kpi-card"><div class="kpi-icon blue">👥</div><div class="kpi-value" id="kpi-total">...</div><div class="kpi-label">Total appareils</div></div>
       <div class="kpi-card"><div class="kpi-icon green">🛡️</div><div class="kpi-value" id="kpi-active">...</div><div class="kpi-label">Actifs</div></div>
       <div class="kpi-card"><div class="kpi-icon red">🚫</div><div class="kpi-value" id="kpi-expired">...</div><div class="kpi-label">Expirés</div></div>
-    </div>
-  `;
+    </div>`;
   const { data: devices } = await db.from('devices').select('*, codes(expires_at)');
   if(devices) {
     const now = Date.now();
@@ -170,13 +150,13 @@ async function renderDashboard() {
   }
 }
 
-// --- PAGE: APPAREILS ---
+// --- APPAREILS ---
 async function renderDevices() {
   $('#page-content').innerHTML = `
     <div class="page-header"><h1>Appareils</h1><p>Validité et codes d'activation</p></div>
-    <div class="input-group" style="margin-bottom:20px;"><input type="search" placeholder="Rechercher un appareil, token, libellé..." id="search-device"></div>
-    <div id="devices-list"></div>
-  `;
+    <div class="input-group" style="margin-bottom:20px;"><input type="search" placeholder="Rechercher..." id="search-device"></div>
+    <div id="devices-list"></div>`;
+  // On joint la table devices et la table codes pour voir quel code a été utilisé sur quel appareil
   const { data: devices } = await db.from('devices').select('*, codes(code, expires_at)').order('created_at', {ascending: false});
   const drawList = (filter='') => {
     const list = $('#devices-list'); list.innerHTML = '';
@@ -185,22 +165,14 @@ async function renderDevices() {
     filtered.forEach(d => {
       const isExpired = d.codes?.expires_at && new Date(d.codes.expires_at) < Date.now();
       const statusBadge = d.bloque ? '<span class="badge badge-danger">Bloqué</span>' : isExpired ? '<span class="badge badge-warning">Expiré</span>' : '<span class="badge badge-success">Actif</span>';
-      list.innerHTML += `
-        <div class="list-item">
-          <div class="item-info"><p>${d.nom || 'Sans nom'}</p><small>ID: ${d.device_id} • Code: ${d.codes?.code || 'Aucun'}</small><div style="margin-top:6px;">${statusBadge}</div></div>
-          <div class="item-actions"><button class="btn btn-sm btn-danger" onclick="toggleBlock('${d.id}', ${d.bloque})">${d.bloque ? 'Débloquer' : 'Bloquer'}</button></div>
-        </div>`;
+      list.innerHTML += `<div class="list-item"><div class="item-info"><p>${d.nom || 'Sans nom'}</p><small>ID Appareil: ${d.device_id} • Code utilisé: ${d.codes?.code || 'Aucun'}</small><div style="margin-top:6px;">${statusBadge}</div></div><div class="item-actions"><button class="btn btn-sm btn-danger" onclick="toggleBlock('${d.id}', ${d.bloque})">${d.bloque ? 'Débloquer' : 'Bloquer'}</button></div></div>`;
     });
   };
-  drawList();
-  $('#search-device').oninput = (e) => drawList(e.target.value);
+  drawList(); $('#search-device').oninput = (e) => drawList(e.target.value);
 }
-window.toggleBlock = async (id, currentStatus) => {
-  await db.from('devices').update({ bloque: !currentStatus }).eq('id', id);
-  showToast('Statut mis à jour !'); renderDevices();
-};
+window.toggleBlock = async (id, currentStatus) => { await db.from('devices').update({ bloque: !currentStatus }).eq('id', id); showToast('Statut mis à jour !'); renderDevices(); };
 
-// --- PAGE: CONFIGURATIONS VPN ---
+// --- CONFIGS VPN ---
 async function renderConfigs() {
   $('#page-content').innerHTML = `
     <div class="page-header"><h1>Configurations VPN</h1><p>Gérez vos serveurs et protocoles</p></div>
@@ -211,7 +183,7 @@ async function renderConfigs() {
           <div class="input-group"><label>Protocole</label><select id="srv-type"></select></div>
           <div class="input-group"><label>Nom du serveur</label><input id="srv-name" required></div>
           <div class="input-group"><label>Description / Pays</label><input id="srv-desc"></div>
-          <div class="input-group"><label>Drapeau (ex: 🇫🇷)</label><input id="srv-flag"></div>
+          <div class="input-group"><label>Drapeau</label><input id="srv-flag"></div>
         </div>
         <div id="srv-dynamic-fields"></div>
         <input type="hidden" id="srv-id">
@@ -219,33 +191,19 @@ async function renderConfigs() {
         <button type="button" class="btn btn-danger" id="srv-cancel" style="display:none;" onclick="resetServerForm()">Annuler</button>
       </form>
     </div>
-    <div class="card">
-      <div class="card-header"><h3>Liste des serveurs</h3></div>
-      <div id="server-list"><p style="color:var(--text-muted);">Chargement...</p></div>
-    </div>
-  `;
-  const TYPES = {
-    D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload']
-  };
-  const select = $('#srv-type');
-  Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
+    <div class="card"><div class="card-header"><h3>Liste des serveurs</h3></div><div id="server-list"></div></div>`;
+  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
+  const select = $('#srv-type'); Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
   function drawDynamicFields(values={}) {
     const box = $('#srv-dynamic-fields'); box.innerHTML = '<div class="grid-2">';
-    TYPES[select.value][1].split(' ').forEach(k => {
-      const isBig = /Payload|Json|Headers/.test(k);
-      box.innerHTML += `<div class="input-group"><label>${k}</label>${isBig ? `<textarea id="srv-${k}" rows="3">${values[k]||''}</textarea>` : `<input id="srv-${k}" value="${values[k]||''}">`}</div>`;
-    });
+    TYPES[select.value][1].split(' ').forEach(k => { const isBig = /Payload|Json|Headers/.test(k); box.innerHTML += `<div class="input-group"><label>${k}</label>${isBig ? `<textarea id="srv-${k}" rows="3">${values[k]||''}</textarea>` : `<input id="srv-${k}" value="${values[k]||''}">`}</div>`; });
     box.innerHTML += '</div>';
   }
   select.onchange = () => drawDynamicFields(); drawDynamicFields();
   const { data: servers } = await db.from('servers').select('*').order('id');
   const list = $('#server-list');
   if (servers && servers.length > 0) {
-    list.innerHTML = servers.map(s => `
-      <div class="list-item">
-        <div class="item-info"><p>${s.data?.Flag || ''} ${s.nom}</p><small>Type: ${TYPES[s.type]?.[0] || s.type} — ${s.data?.MyServer || ''}</small></div>
-        <div class="item-actions"><button class="btn btn-sm" style="background:var(--bg-hover);" onclick='editServer(${JSON.stringify(s)})'>Modifier</button><button class="btn btn-sm btn-danger" onclick="deleteServer('${s.id}')">Suppr.</button></div>
-      </div>`).join('');
+    list.innerHTML = servers.map(s => `<div class="list-item"><div class="item-info"><p>${s.data?.Flag || ''} ${s.nom}</p><small>Type: ${TYPES[s.type]?.[0] || s.type} — ${s.data?.MyServer || ''}</small></div><div class="item-actions"><button class="btn btn-sm" style="background:var(--bg-hover);" onclick='editServer(${JSON.stringify(s)})'>Modifier</button><button class="btn btn-sm btn-danger" onclick="deleteServer('${s.id}')">Suppr.</button></div></div>`).join('');
   } else { list.innerHTML = '<p style="color:var(--text-muted);">Aucun serveur configuré.</p>'; }
   $('#server-form').onsubmit = async (e) => {
     e.preventDefault(); const btn = $('#srv-submit'); btn.disabled = true; const id = $('#srv-id').value; const type = select.value;
@@ -258,21 +216,16 @@ async function renderConfigs() {
     showToast('Serveur enregistré !'); renderConfigs();
   };
 }
-window.editServer = (s) => {
-  $('#srv-id').value = s.id; $('#srv-name').value = s.nom; $('#srv-desc').value = s.data?.MyServer || ''; $('#srv-flag').value = s.data?.Flag || ''; $('#srv-type').value = s.type;
-  $('#srv-type').dispatchEvent(new Event('change'));
-  setTimeout(() => { Object.keys(s.data || {}).forEach(k => { if ($(`#srv-${k}`)) $(`#srv-${k}`).value = s.data[k]; }); }, 50);
-  $('#srv-submit').textContent = 'Mettre à jour'; $('#srv-cancel').style.display = 'inline-block'; window.scrollTo(0, 0);
-};
+window.editServer = (s) => { $('#srv-id').value = s.id; $('#srv-name').value = s.nom; $('#srv-desc').value = s.data?.MyServer || ''; $('#srv-flag').value = s.data?.Flag || ''; $('#srv-type').value = s.type; $('#srv-type').dispatchEvent(new Event('change')); setTimeout(() => { Object.keys(s.data || {}).forEach(k => { if ($(`#srv-${k}`)) $(`#srv-${k}`).value = s.data[k]; }); }, 50); $('#srv-submit').textContent = 'Mettre à jour'; $('#srv-cancel').style.display = 'inline-block'; window.scrollTo(0, 0); };
 window.resetServerForm = () => { $('#server-form').reset(); $('#srv-id').value = ''; $('#srv-submit').textContent = 'Enregistrer'; $('#srv-cancel').style.display = 'none'; };
 window.deleteServer = async (id) => { if (!confirm('Supprimer ce serveur ?')) return; await db.from('servers').delete().eq('id', id); showToast('Serveur supprimé'); renderConfigs(); };
 
-// --- PAGE: GESTION CLIENTS (Codes + Attribution) ---
+// --- CLIENTS (Codes + Attribution) ---
 async function renderClients() {
   $('#page-content').innerHTML = `
     <div class="page-header"><h1>Gestion Clients</h1><p>Codes d'accès et attribution</p></div>
     <div class="card">
-      <div class="card-header"><h3>Générer des codes (Non attribués)</h3></div>
+      <div class="card-header"><h3>Générer des codes</h3></div>
       <form id="code-form">
         <div class="grid-2">
           <div class="input-group"><label>Quantité</label><input type="number" id="code-qte" value="1" min="1" max="100" required></div>
@@ -284,15 +237,12 @@ async function renderClients() {
         <button type="button" class="btn" style="background:var(--bg-hover);" id="csv-btn">Export CSV</button>
       </form>
     </div>
-    <div class="card">
-      <div class="card-header"><h3>Liste des codes</h3></div>
-      <div id="codes-list"><p style="color:var(--text-muted);">Chargement...</p></div>
-    </div>
-  `;
+    <div class="card"><div class="card-header"><h3>Liste des codes</h3></div><div id="codes-list"></div></div>`;
   
   let codesData = [];
   const load = async () => {
-    let req = db.from('codes').select('*').order('created_at', {ascending: false}).limit(100);
+    // On joint la table servers et on regarde si device_activated_id est rempli
+    let req = db.from('codes').select('*, servers(nom, type)').order('created_at', {ascending: false}).limit(100);
     if (state.role === 'revendeur') req = req.eq('created_by', state.user.id);
     const { data } = await req;
     codesData = data || [];
@@ -306,16 +256,17 @@ async function renderClients() {
           <small>${c.nom || 'Sans nom'} • ${c.jours}j • ${c.cost || 1} crédit(s)</small>
           <div style="margin-top:6px;">
             <span class="badge ${c.actif ? 'badge-success' : 'badge-danger'}">${c.actif ? 'Actif' : 'Inactif'}</span>
-            ${c.servers_id ? `<span class="badge badge-blue">Attribué</span>` : ''}
+            ${c.is_used ? `<span class="badge badge-danger">Utilisé par: ${c.device_activated_id}</span>` : '<span class="badge badge-warning">Non utilisé</span>'}
+            ${c.server_id ? `<span class="badge badge-blue">Serveur: ${c.servers?.nom || 'Assigné'}</span>` : ''}
           </div>
         </div>
         <div class="item-actions">
-          <button class="btn btn-sm btn-primary" onclick="openAttributionModal('${c.id}')">Vendre / Attribuer</button>
+          ${!c.is_used ? `<button class="btn btn-sm btn-primary" onclick="openAttributionModal('${c.id}')">Attribuer</button>` : ''}
+          ${c.is_used ? `<button class="btn btn-sm" style="background:var(--bg-hover);" onclick="resetCode('${c.id}')">Réinitialiser</button>` : ''}
           <button class="btn btn-sm" style="background:var(--bg-hover);" onclick="copyCode('${c.code}')">Copier</button>
           <button class="btn btn-sm btn-danger" onclick="toggleCode('${c.id}', ${c.actif})">${c.actif ? 'Désactiver' : 'Activer'}</button>
         </div>
-      </div>
-    `).join('');
+      </div>`).join('');
   };
   
   $('#code-form').onsubmit = async (e) => {
@@ -332,29 +283,28 @@ async function renderClients() {
     showToast(`${qte} code(s) généré(s)`); load();
   };
   
-  $('#csv-btn').onclick = () => {
-    const csv = "Code,Nom,Jours,Actif\n" + codesData.map(c => `${c.code},${c.nom || ''},${c.jours},${c.actif}`).join("\n");
-    const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv'}));
-    const a = document.createElement('a'); a.href = url; a.download = 'codes.csv'; a.click(); URL.revokeObjectURL(url);
-  };
+  $('#csv-btn').onclick = () => { const csv = "Code,Nom,Jours,Actif\n" + codesData.map(c => `${c.code},${c.nom || ''},${c.jours},${c.actif}`).join("\n"); const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); const a = document.createElement('a'); a.href = url; a.download = 'codes.csv'; a.click(); URL.revokeObjectURL(url); };
   load();
 }
-
 window.copyCode = (code) => { navigator.clipboard.writeText(code); showToast('Copié !'); };
 window.toggleCode = async (id, actif) => { await db.from('codes').update({ actif: !actif }).eq('id', id); showToast('Statut mis à jour'); renderClients(); };
+window.resetCode = async (id) => { 
+  if(!confirm("Réinitialiser ce code ? Le client actuel sera déconnecté et le code pourra être réutilisé.")) return;
+  await db.from('codes').update({ is_used: false, device_activated_id: null }).eq('id', id); 
+  showToast('Code réinitialisé'); renderClients(); 
+};
 
-// --- FENÊTRE D'ATTRIBUTION (MODAL) ---
+// --- MODAL D'ATTRIBUTION ---
 window.openAttributionModal = async (codeId) => {
   const { data: servers } = await db.from('servers').select('id, nom, type, data');
-  
-  const modalHtml = `
+  document.getElementById('modal-container').innerHTML = `
     <div class="modal-overlay" id="attrib-modal">
       <div class="modal-content">
-        <div class="modal-header"><h3>Attribuer le code</h3><span class="modal-close" onclick="document.getElementById('attrib-modal').remove()">✕</span></div>
+        <div class="modal-header"><h3>Attribuer la configuration</h3><span class="modal-close" onclick="document.getElementById('attrib-modal').remove()">✕</span></div>
         <form id="attrib-form">
           <input type="hidden" id="attrib-code-id" value="${codeId}">
           <div class="input-group">
-            <label>Serveur VPN</label>
+            <label>Serveur VPN (Configuration)</label>
             <select id="attrib-server" required>
               <option value="">Sélectionnez un serveur...</option>
               ${servers.map(s => `<option value="${s.id}">${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})</option>`).join('')}
@@ -368,42 +318,28 @@ window.openAttributionModal = async (codeId) => {
           <button type="submit" class="btn btn-primary" style="width:100%; margin-top:10px;">Confirmer l'attribution</button>
         </form>
       </div>
-    </div>
-  `;
-  document.getElementById('modal-container').innerHTML = modalHtml;
+    </div>`;
   
   document.getElementById('attrib-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Attribution...';
-    
+    e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Attribution...';
     const serverId = document.getElementById('attrib-server').value;
     const jours = +document.getElementById('attrib-jours').value;
     const quota = document.getElementById('attrib-quota').value ? +document.getElementById('attrib-quota').value : null;
     const max = +document.getElementById('attrib-max').value;
-    
-    // Calcul de la date d'expiration
-    const expiresAt = new Date();
-    expiresAt.setDate(expiresAt.getDate() + jours);
+    const expiresAt = new Date(); expiresAt.setDate(expiresAt.getDate() + jours);
+    const token = 'TKN-' + Math.random().toString(36).substring(2, 15).toUpperCase();
     
     const { error } = await db.from('codes').update({
-      servers_id: serverId,
-      jours: jours,
-      quota_go: quota,
-      max_appareils: max,
-      expires_at: expiresAt.toISOString()
+      server_id: serverId, jours: jours, quota_go: quota, max_appareils: max, expires_at: expiresAt.toISOString(), token: token
     }).eq('id', codeId);
     
     btn.disabled = false; btn.textContent = 'Confirmer l\'attribution';
-    
     if (error) return showToast(error.message, 'err');
-    
-    showToast('Code attribué au serveur avec succès !');
-    document.getElementById('attrib-modal').remove();
-    renderClients();
+    showToast('Code attribué avec succès !'); document.getElementById('attrib-modal').remove(); renderClients();
   };
 };
 
-// --- PAGE: ADMINISTRATION ---
+// --- ADMIN ---
 async function renderAdmin() {
   $('#page-content').innerHTML = `
     <div class="page-header"><h1>Administration</h1><p>Gérez les accès au panel</p></div>
@@ -417,64 +353,36 @@ async function renderAdmin() {
         </div>
         <button type="submit" class="btn btn-primary">Ajouter</button>
       </form>
-      <div id="adm-list"><p style="color:var(--text-muted);">Chargement...</p></div>
-    </div>
-  `;
+      <div id="adm-list"></div>
+    </div>`;
   const load = async () => {
     const { data } = await db.from('admins').select('*');
-    const list = $('#adm-list');
-    list.innerHTML = (data || []).map(a => `
-      <div class="list-item">
-        <div class="item-info"><p>${a.user_id}</p><small>Rôle: ${a.role}</small><div style="margin-top:6px;"><span class="badge ${a.role === 'admin' ? 'badge-danger' : 'badge-success'}">${a.credits || 0} crédits</span></div></div>
-        <div class="item-actions"><button class="btn btn-sm" style="background:var(--bg-hover);" onclick="updateCredits('${a.user_id}', ${a.credits || 0})">Modifier crédits</button><button class="btn btn-sm btn-danger" onclick="deleteAdmin('${a.user_id}')">Suppr.</button></div>
-      </div>`).join('');
+    $('#adm-list').innerHTML = (data || []).map(a => `<div class="list-item"><div class="item-info"><p>${a.user_id}</p><small>Rôle: ${a.role}</small><div style="margin-top:6px;"><span class="badge ${a.role === 'admin' ? 'badge-danger' : 'badge-success'}">${a.credits || 0} crédits</span></div></div><div class="item-actions"><button class="btn btn-sm" style="background:var(--bg-hover);" onclick="updateCredits('${a.user_id}', ${a.credits || 0})">Modifier crédits</button><button class="btn btn-sm btn-danger" onclick="deleteAdmin('${a.user_id}')">Suppr.</button></div></div>`).join('');
   };
-  $('#admin-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const r = await db.from('admins').insert({ user_id: $('#adm-uid').value, role: $('#adm-role').value, credits: +$('#adm-credits').value });
-    if (r.error) return showToast(r.error.message, 'err');
-    showToast('Accès ajouté'); load();
-  };
+  $('#admin-form').onsubmit = async (e) => { e.preventDefault(); const r = await db.from('admins').insert({ user_id: $('#adm-uid').value, role: $('#adm-role').value, credits: +$('#adm-credits').value }); if (r.error) return showToast(r.error.message, 'err'); showToast('Accès ajouté'); load(); };
   load();
 }
 window.updateCredits = async (uid, current) => { const val = prompt('Nouveau montant de crédits :', current); if (val === null) return; await db.from('admins').update({ credits: +val }).eq('user_id', uid); showToast('Crédits mis à jour'); renderAdmin(); };
 window.deleteAdmin = async (uid) => { if (!confirm('Supprimer cet accès ?')) return; await db.from('admins').delete().eq('user_id', uid); showToast('Accès supprimé'); renderAdmin(); };
 
 // --- ROUTEUR ---
-const routes = {
-  dashboard: { label: 'Tableau de bord', icon: '📊', render: renderDashboard },
-  devices: { label: 'Appareils', icon: '📱', render: renderDevices },
-  configs: { label: 'Configurations VPN', icon: '⚙️', render: renderConfigs },
-  clients: { label: 'Gestion Clients', icon: '👥', render: renderClients },
-  admin: { label: 'Administration', icon: '🛡️', render: renderAdmin, adminOnly: true }
-};
+const routes = { dashboard: { label: 'Tableau de bord', icon: '📊', render: renderDashboard }, devices: { label: 'Appareils', icon: '📱', render: renderDevices }, configs: { label: 'Configurations VPN', icon: '⚙️', render: renderConfigs }, clients: { label: 'Gestion Clients', icon: '👥', render: renderClients }, admin: { label: 'Administration', icon: '🛡️', render: renderAdmin, adminOnly: true } };
 function navigate(page) {
-  if (!routes[page]) return;
-  if (routes[page].adminOnly && state.role !== 'admin') return showToast('Accès refusé', 'err');
+  if (!routes[page]) return; if (routes[page].adminOnly && state.role !== 'admin') return showToast('Accès refusé', 'err');
   state.currentPage = page;
   $('#nav-links').innerHTML = Object.entries(routes).filter(([k, r]) => !r.adminOnly || state.role === 'admin').map(([k, r]) => `<a href="#" class="${k === page ? 'active' : ''}" onclick="event.preventDefault(); navigate('${k}')"><span>${r.icon}</span> ${r.label}</a>`).join('');
   $('#sidebar').classList.remove('open'); routes[page].render();
 }
 
-// --- INITIALISATION ---
 async function init() {
-  const { data: { session } } = await db.auth.getSession();
-  if (!session) return;
+  const { data: { session } } = await db.auth.getSession(); if (!session) return;
   const { data: adminData } = await db.from('admins').select('role, credits').eq('user_id', session.user.id).maybeSingle();
   if (!adminData) { await db.auth.signOut(); return; }
   state.user = session.user; state.role = adminData.role; state.credits = adminData.credits || 0;
-  $('#user-email').textContent = session.user.email;
-  $('#user-role').textContent = state.role === 'admin' ? 'Admin' : 'Revendeur';
-  $('#user-avatar').textContent = session.user.email.charAt(0).toUpperCase();
-  $('#login-screen').classList.add('hidden'); $('#app').classList.remove('hidden');
-  navigate('dashboard');
+  $('#user-email').textContent = session.user.email; $('#user-role').textContent = state.role === 'admin' ? 'Admin' : 'Revendeur'; $('#user-avatar').textContent = session.user.email.charAt(0).toUpperCase();
+  $('#login-screen').classList.add('hidden'); $('#app').classList.remove('hidden'); navigate('dashboard');
 }
-$('#login-form').onsubmit = async (e) => {
-  e.preventDefault(); const btn = $('#login-btn'); btn.disabled = true; btn.textContent = 'Connexion...';
-  const { error } = await db.auth.signInWithPassword({ email: $('#login-email').value, password: $('#login-password').value });
-  btn.disabled = false; btn.textContent = 'Se connecter';
-  if (error) $('#login-error').textContent = error.message; else { $('#login-error').textContent = ''; init(); }
-};
+$('#login-form').onsubmit = async (e) => { e.preventDefault(); const btn = $('#login-btn'); btn.disabled = true; btn.textContent = 'Connexion...'; const { error } = await db.auth.signInWithPassword({ email: $('#login-email').value, password: $('#login-password').value }); btn.disabled = false; btn.textContent = 'Se connecter'; if (error) $('#login-error').textContent = error.message; else { $('#login-error').textContent = ''; init(); } };
 init();
 </script>
 </body>
