@@ -4,449 +4,258 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08745c">
-<title>Tchiroma VPN — Panel</title>
+<title>Tchiroma VPN — Dashboard</title>
 <style>
-:root{
-  --bg:#f6f8f7; --bg-2:#eef3f1; --card:#ffffff; --ink:#0c1c18; --soft:#587069;
-  --line:#e1e8e5; --go:#0a8f70; --go-ink:#fff; --danger:#d64545; --warn:#c98a00;
-  --radius:16px; --shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);
-  --tr:.18s ease; color-scheme:light;
-}
-@media (prefers-color-scheme:dark){
-  :root{--bg:#0a1613;--bg-2:#0f1f1b;--card:#13241f;--ink:#e8f2ee;--soft:#8fa8a0;
-        --line:#1e332d;--go:#3dd3ae;--go-ink:#03120e;--danger:#ef6b6b;--warn:#e0a93a;
-        color-scheme:dark;}
-}
-html[data-theme="light"]{--bg:#f6f8f7;--bg-2:#eef3f1;--card:#fff;--ink:#0c1c18;--soft:#587069;--line:#e1e8e5;--go:#0a8f70;--go-ink:#fff;color-scheme:light}
-html[data-theme="dark"]{--bg:#0a1613;--bg-2:#0f1f1b;--card:#13241f;--ink:#e8f2ee;--soft:#8fa8a0;--line:#1e332d;--go:#3dd3ae;--go-ink:#03120e;color-scheme:dark}
-
-*{box-sizing:border-box}
-html,body{height:100%}
-body{margin:0;font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-     background:radial-gradient(1200px 600px at 100% -10%,color-mix(in oklab,var(--go) 8%,transparent),transparent),var(--bg);
-     color:var(--ink);-webkit-font-smoothing:antialiased}
-a{color:var(--go);text-decoration:none}
-button{font:inherit}
-input,select,textarea{font:inherit}
-
-header.app-bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;
-  padding:calc(14px + env(safe-area-inset-top)) 18px 14px;background:color-mix(in oklab,var(--bg) 88%,transparent);
-  backdrop-filter:saturate(140%) blur(12px);border-bottom:1px solid var(--line)}
-.brand{display:flex;flex-direction:column;line-height:1.15}
-.brand strong{font-size:1.05rem;letter-spacing:.2px}
-.brand small{font-size:.75rem;color:var(--soft)}
-.brand .dot{width:8px;height:8px;border-radius:99px;background:var(--go);display:inline-block;margin-right:6px}
-.brand .dot.off{background:var(--danger)}
-
-nav.sidebar{position:fixed;inset:0 auto 0 0;width:220px;padding:calc(18px + env(safe-area-inset-top)) 12px 18px;
-  background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;z-index:20}
-nav.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--soft);
-  font-weight:600;font-size:.92rem;transition:var(--tr)}
+:root{--bg:#f6f8f7;--bg-2:#eef3f1;--card:#fff;--ink:#0c1c18;--soft:#587069;--line:#e1e8e5;--go:#0a8f70;--go-ink:#fff;--danger:#d64545;--radius:16px;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);--tr:.18s ease;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0a1613;--bg-2:#0f1f1b;--card:#13241f;--ink:#e8f2ee;--soft:#8fa8a0;--line:#1e332d;--go:#3dd3ae;--go-ink:#03120e;--danger:#ef6b6b;color-scheme:dark}}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;font:15px/1.55 ui-sans-serif,system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+a{color:var(--go);text-decoration:none}button{font:inherit}input,select,textarea{font:inherit}
+header.app-bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;background:color-mix(in oklab,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.brand strong{font-size:1.05rem}.brand small{display:block;font-size:.75rem;color:var(--soft)}
+.dot{width:8px;height:8px;border-radius:99px;background:var(--go);display:inline-block;margin-right:6px}.dot.off{background:var(--danger)}
+nav.sidebar{position:fixed;inset:0 auto 0 0;width:220px;padding:calc(18px + env(safe-area-inset-top)) 12px 18px;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;z-index:20}
+nav.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--soft);font-weight:600;font-size:.92rem}
 nav.sidebar a[aria-current]{background:color-mix(in oklab,var(--go) 14%,transparent);color:var(--go)}
-nav.sidebar .ico{width:20px;text-align:center}
-nav.sidebar .sep{flex:1}
-nav.sidebar .foot{padding:8px 6px;font-size:.72rem;color:var(--soft)}
-
+nav.sidebar .sep{flex:1}nav.sidebar .foot{padding:8px;font-size:.72rem;color:var(--soft)}
 main{padding:22px;max-width:1000px;margin:0 auto;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 @media(min-width:860px){body{padding-left:220px}header.app-bar{position:static}main{padding-bottom:40px}}
-
-h1{font-size:1.55rem;margin:0 0 4px;letter-spacing:-.01em}
-.sub{color:var(--soft);margin:0 0 18px;font-size:.92rem}
-h2{font-size:1.05rem;margin:26px 0 10px}
-
-.grid{display:grid;gap:14px}
-@media(min-width:640px){.grid.c2{grid-template-columns:1fr 1fr}.grid.c3{grid-template-columns:repeat(3,1fr)}}
+h1{font-size:1.55rem;margin:0 0 4px}.sub{color:var(--soft);margin:0 0 18px;font-size:.92rem}h2{font-size:1.05rem;margin:26px 0 10px}
+.grid{display:grid;gap:14px}@media(min-width:640px){.grid.c2{grid-template-columns:1fr 1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
-.kpi .label{color:var(--soft);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}
-.kpi .value{font-size:2rem;font-weight:800;letter-spacing:-.02em;margin-top:4px}
-
+.kpi .label{color:var(--soft);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}.kpi .value{font-size:2rem;font-weight:800;margin-top:4px}
 .list{display:flex;flex-direction:column;gap:10px}
-.row{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;
-  display:flex;gap:12px;align-items:center;flex-wrap:wrap;transition:var(--tr)}
-.row .main{flex:1;min-width:0}
-.row .title{font-weight:700}
-.row .meta{font-size:.82rem;color:var(--soft);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
+.row{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.row .main{flex:1;min-width:0}.row .title{font-weight:700}.row .meta{font-size:.82rem;color:var(--soft);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
 .row .actions{display:flex;gap:6px;flex-wrap:wrap}
-
-.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:700}
-.badge.ok{background:color-mix(in oklab,var(--go) 18%,transparent);color:var(--go)}
-.badge.off{background:color-mix(in oklab,var(--soft) 16%,transparent);color:var(--soft)}
-.badge.danger{background:color-mix(in oklab,var(--danger) 16%,transparent);color:var(--danger)}
-
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border-radius:10px;
-  border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer;transition:var(--tr);user-select:none;text-decoration:none}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-.btn.primary{background:var(--go);color:var(--go-ink);border-color:transparent}
-.btn.danger{color:var(--danger);border-color:color-mix(in oklab,var(--danger) 40%,var(--line))}
-.btn.sm{padding:6px 10px;font-size:.82rem}
-.btn.block{width:100%}
-
-label.field{display:block;margin:10px 0}
-label.field > span{display:block;font-size:.82rem;font-weight:600;color:var(--soft);margin-bottom:6px}
-label.field > span .req{color:var(--danger)}
+.badge{padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:700}.badge.ok{background:color-mix(in oklab,var(--go) 18%,transparent);color:var(--go)}.badge.danger{background:color-mix(in oklab,var(--danger) 16%,transparent);color:var(--danger)}.badge.off{background:var(--bg-2);color:var(--soft)}.badge.warn{background:#fff3cd;color:#856404}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer;transition:var(--tr);text-decoration:none}
+.btn:disabled{opacity:.5}.btn.primary{background:var(--go);color:var(--go-ink);border-color:transparent}.btn.danger{color:var(--danger);border-color:var(--danger)}.btn.sm{padding:6px 10px;font-size:.82rem}.btn.block{width:100%}
+label.field{display:block;margin:10px 0}label.field>span{display:block;font-size:.82rem;font-weight:600;color:var(--soft);margin-bottom:6px}
 input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg-2);color:var(--ink);outline:none}
-input:focus,select:focus,textarea:focus{border-color:var(--go);background:var(--card);box-shadow:0 0 0 3px color-mix(in oklab,var(--go) 22%,transparent)}
-textarea{resize:vertical;min-height:90px;font-family:monospace;font-size:.85rem}
-.form-grid{display:grid;gap:0 14px}
-@media(min-width:640px){.form-grid.c2{grid-template-columns:1fr 1fr}}
+input:focus,select:focus,textarea:focus{border-color:var(--go);background:var(--card)}
+.form-grid{display:grid;gap:0 14px}@media(min-width:640px){.form-grid.c2{grid-template-columns:1fr 1fr}}
 .form-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
-
-.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
-.toolbar input[type=search]{flex:1;min-width:180px}
-.toolbar .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.toolbar .seg button{border:0;background:transparent;padding:8px 12px;color:var(--soft);font-weight:700;cursor:pointer;font-size:.82rem}
-.toolbar .seg button[aria-pressed]{background:color-mix(in oklab,var(--go) 14%,transparent);color:var(--go)}
-
-.empty{text-align:center;padding:40px 20px;color:var(--soft)}
-.skel{height:14px;border-radius:8px;background:var(--bg-2);animation:sk 1.2s infinite}
-@keyframes sk{to{opacity:.5}}
-.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:99px;display:inline-block;animation:sp .7s linear infinite}
-@keyframes sp{to{transform:rotate(360deg)}}
-
-dialog.modal{padding:0;border:0;border-radius:var(--radius);background:var(--card);color:var(--ink);max-width:520px;width:calc(100% - 32px)}
-dialog.modal::backdrop{background:rgba(0,0,0,.45)}
-.modal .head{padding:16px 18px;border-bottom:1px solid var(--line)}
-.modal .body{padding:18px}
-.modal .foot{padding:14px 18px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end}
-
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}.toolbar input[type=search]{flex:1;min-width:180px}
+.empty{text-align:center;padding:40px 20px;color:var(--soft)}.skel{height:14px;border-radius:8px;background:var(--bg-2);animation:sk 1.2s infinite}@keyframes sk{to{opacity:.5}}
+.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:99px;display:inline-block;animation:sp .7s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 #toasts{position:fixed;bottom:20px;right:20px;z-index:60;display:flex;flex-direction:column;gap:8px}
 .toast{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:12px 14px;border-radius:12px;box-shadow:var(--shadow);font-size:.9rem}
-.toast.ok{border-left:4px solid var(--go)}
-.toast.err{border-left:4px solid var(--danger)}
-
+.toast.ok{border-left:4px solid var(--go)}.toast.err{border-left:4px solid var(--danger)}
 #login-wrap{min-height:100dvh;display:grid;place-items:center;padding:24px}
 #login{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--shadow)}
-#login h1{font-size:1.3rem;margin-bottom:4px}
-
 nav.mobile{display:none}
-@media(max-width:859px){
-  nav.sidebar{display:none}
-  nav.mobile{display:flex;position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);z-index:30;padding-bottom:env(safe-area-inset-bottom)}
-  nav.mobile a{flex:1;text-align:center;padding:10px 4px;color:var(--soft);font-size:.68rem;font-weight:600;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px}
-  nav.mobile a[aria-current]{color:var(--go)}
-}
+@media(max-width:859px){nav.sidebar{display:none}nav.mobile{display:flex;position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);z-index:30;padding-bottom:env(safe-area-inset-bottom)}nav.mobile a{flex:1;text-align:center;padding:10px 4px;color:var(--soft);font-size:.68rem;font-weight:600;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px}nav.mobile a[aria-current]{color:var(--go)}}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 
-<div id="loading-screen" style="display:flex;justify-content:center;align-items:center;height:100dvh;flex-direction:column;gap:10px;color:var(--go);font-weight:bold;">
-  <div class="spin" style="width:30px;height:30px;border-width:3px;"></div>
-  <div>Chargement...</div>
-</div>
+<div id="loading-screen" style="display:flex;justify-content:center;align-items:center;height:100dvh;flex-direction:column;color:var(--go);font-weight:bold;"><div class="spin" style="width:30px;height:30px;border-width:3px;"></div></div>
 
 <div id="login-wrap" hidden>
   <form id="login">
-    <h1>Tchiroma VPN</h1>
-    <p class="sub">Espace réservé — admin & revendeur.</p>
-    <label class="field"><span>E-mail</span><input id="email" type="email" autocomplete="username" required autofocus></label>
-    <label class="field"><span>Mot de passe</span><input id="password" type="password" autocomplete="current-password" required></label>
-    <button class="btn primary block" id="login-btn">Se connecter</button>
-    <p id="login-msg" role="alert" style="color:var(--danger);min-height:1.2em;margin:.8em 0 0;font-size:.85rem"></p>
+    <h1>Tchiroma VPN</h1><p class="sub">Espace sécurisé.</p>
+    <label class="field"><span>E-mail</span><input id="email" type="email" required></label>
+    <label class="field"><span>Mot de passe</span><input id="password" type="password" required></label>
+    <button class="btn primary block" id="login-btn">Connexion</button>
+    <p id="login-msg" style="color:var(--danger);margin-top:10px"></p>
   </form>
 </div>
 
 <div id="app" hidden>
-  <header class="app-bar">
-    <div class="brand">
-      <strong><span class="dot" id="live-dot"></span>Tchiroma VPN</strong>
-      <small id="status">Vérification…</small>
-    </div>
-  </header>
+  <header class="app-bar"><div class="brand"><strong><span class="dot" id="live-dot"></span>Tchiroma VPN</strong><small id="status"></small></div></header>
   <nav class="sidebar" id="nav-desktop"></nav>
   <main id="view"></main>
   <nav class="mobile" id="nav-mobile"></nav>
 </div>
-
 <div id="toasts"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 if (!window.supabase) {
-  document.getElementById('loading-screen').innerHTML = `<div style="color:var(--danger);text-align:center;"><strong>Erreur fatale</strong><br>Impossible de contacter Supabase.<br>Vérifie ta connexion internet.</div>`;
+  document.getElementById('loading-screen').innerHTML = `<div style="color:var(--danger);text-align:center;">Erreur fatale: Supabase non chargé.</div>`;
 } else {
-  try {
-    const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
-    const state = { user:null, role:null, page:'accueil', unsubs:[] };
-    
-    const $  = (s,r=document)=>r.querySelector(s);
-    const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
-    const el = (tag,props={},...kids)=>{
-      const n = document.createElement(tag);
-      for(const [k,v] of Object.entries(props)){
-        if(k==='class') n.className=v; else if(k==='html') n.innerHTML=v; else if(k==='text') n.textContent=v; else if(k.startsWith('on')) n[k]=v; else n.setAttribute(k,v);
-      }
-      kids.flat().forEach(k=>k!=null&&n.append(k));
-      return n;
-    };
+  const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
+  const state = { user:null, role:null, page:'accueil', credits:0 };
+  
+  const $ = (s,r=document)=>r.querySelector(s);
+  const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+  const el = (t,p={},...k)=>{const n=document.createElement(t);for(const[a,b]of Object.entries(p)){if(a==='class')n.className=b;else if(a==='html')n.innerHTML=b;else if(a==='text')n.textContent=b;else if(a.startsWith('on'))n[a]=b;else n.setAttribute(a,b)}k.flat().forEach(c=>c!=null&&n.append(c));return n};
+  const toast = (m,t='ok')=>{const d=el('div',{class:`toast ${t}`,text:m});$('#toasts').append(d);setTimeout(()=>d.remove(),3000)};
+  const fmtDate = i=> i? new Date(i).toLocaleDateString('fr-FR') : '—';
+  const copy = t=>{navigator.clipboard.writeText(t);toast('Copié','ok')};
+  const download = (n,c)=>{const u=URL.createObjectURL(new Blob([c],{type:'text/csv'}));const a=el('a',{href:u,download:n});document.body.append(a);a.click();a.remove();URL.revokeObjectURL(u)};
+  const confirmDialog = (msg)=> new Promise(res=>{
+    const d = el('dialog',{style:'padding:20px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:center;'}, el('h3',{text:msg}), el('div',{style:'display:flex;gap:10px;justify-content:center;margin-top:20px'}, el('button',{class:'btn',onclick:()=>{d.close();res(false);}},'Annuler'), el('button',{class:'btn danger',onclick:()=>{d.close();res(true);}},'Confirmer')));
+    document.body.append(d); d.showModal(); d.addEventListener('close',()=>d.remove());
+  });
 
-    const toast = (msg,type='ok')=>{ const t = el('div',{class:`toast ${type}`,text:msg}); $('#toasts').append(t); setTimeout(()=>t.remove(),3000); };
-    const fmtDate = iso=> iso? new Date(iso).toLocaleDateString('fr-FR') : '—';
-    const fmtSize = gb=> gb==null? 'illimité' : `${gb} Go`;
-    const ago = iso=>{
-      if(!iso) return 'jamais';
-      const s = (Date.now()-new Date(iso))/1000;
-      if(s<60) return 'à l’instant';
-      if(s<3600) return `il y a ${Math.floor(s/60)} min`;
-      if(s<86400) return `il y a ${Math.floor(s/3600)} h`;
-      return `il y a ${Math.floor(s/86400)} j`;
-    };
-    const copy = async txt=>{ try{ await navigator.clipboard.writeText(txt); toast('Copié','ok');}catch{ toast('Copie impossible','err'); } };
-    const confirmDialog = (msg)=> new Promise(res=>{
-      const d = el('dialog',{class:'modal'}, el('div',{class:'head'}, el('h3',{},'Confirmation')), el('div',{class:'body',text:msg}), el('div',{class:'foot'}, el('button',{class:'btn',onclick:()=>{d.close();res(false);}},'Annuler'), el('button',{class:'btn danger',onclick:()=>{d.close();res(true);}},'Confirmer')));
-      document.body.append(d); d.showModal(); d.addEventListener('close',()=>d.remove());
-    });
-    const download = (name,content)=>{ const url = URL.createObjectURL(new Blob([content],{type:'application/json'})); const a = el('a',{href:url,download:name}); document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url); };
+  const PAGES = { 
+    accueil:{l:'Accueil',i:'🏠'}, 
+    clients:{l:'Clients',i:'👥'}, 
+    codes:{l:'Codes',i:'🎟️'}, 
+    serveurs:{l:'Serveurs',i:'🌐'}, 
+    generateur:{l:'Générateur',i:'⚙️'}, 
+    admins:{l:'Staff & Revendeurs',i:'🛡️', adminOnly:true} 
+  };
 
-    const PAGES = {
-      accueil:   {label:'Accueil',   icon:'🏠'},
-      clients:   {label:'Clients',   icon:'👥'},
-      codes:     {label:'Codes',     icon:'🎟️'},
-      serveurs:  {label:'Serveurs',  icon:'🌐'},
-      generateur:{label:'Générateur',icon:'⚙️'},
-      admins:    {label:'Admins',    icon:'🛡️', adminOnly:true}
-    };
-
-    function renderNav(){
-      const html = Object.entries(PAGES).filter(([k,p])=> !p.adminOnly || state.role==='admin')
-        .map(([k,p])=>`<a href="#${k}" ${k===state.page?'aria-current="page"':''}><span class="ico">${p.icon}</span>${p.label}</a>`).join('');
-      $('#nav-desktop').innerHTML = html + `<div class="sep"></div><a href="#parametres" ${state.page==='parametres'?'aria-current="page"':''}><span class="ico">⚙️</span>Paramètres</a><div class="foot">${state.role}</div>`;
-      $('#nav-mobile').innerHTML = Object.entries(PAGES).filter(([k,p])=> !p.adminOnly || state.role==='admin').slice(0,5)
-        .map(([k,p])=>`<a href="#${k}" ${k===state.page?'aria-current="page"':''}><span class="ico">${p.icon}</span>${p.label}</a>`).join('');
-    }
-
-    async function router(){
-      const key = location.hash.slice(1) || 'accueil';
-      state.page = PAGES[key] || key==='parametres' ? key : 'accueil';
-      if(PAGES[state.page]?.adminOnly && state.role!=='admin'){ location.hash='accueil'; return; }
-      renderNav();
-      const view = $('#view'); view.innerHTML='';
-      state.unsubs.forEach(u=>u()); state.unsubs=[];
-      
-      if(state.page === 'parametres') return renderParametres(view);
-      if(!pages[state.page]) return view.innerHTML='<p class="empty">Page introuvable</p>';
-      try { await pages[state.page](view); } catch(e){ view.innerHTML=`<p class="empty">Erreur : ${e.message}</p>`; }
-    }
-
-    const pages = {};
-
-    pages.accueil = async (view)=>{
-      view.innerHTML = `<h1>Accueil</h1><p class="sub">Vue d’ensemble</p>
-        <div class="grid c2" id="kpis">${['Clients inscrits','En ligne (5 min)','Comptes expirés','Codes actifs'].map(l=>`<div class="card kpi"><div class="label">${l}</div><div class="value"><span class="spin"></span></div></div>`).join('')}</div>
-        <div class="form-actions"><a class="btn primary" href="#codes">＋ Créer un code</a><a class="btn" href="#generateur">Générer une config</a></div>
-        <h2>Activité récente</h2><div id="activity" class="list"><div class="skel"></div></div>`;
-      const [d,c] = await Promise.all([db.from('devices').select('*,codes(code,expires_at)').order('created_at',{ascending:false}).limit(5), db.from('codes').select('actif,expires_at')]);
-      if(d.error||c.error) return toast('Erreur de lecture','err');
-      const now = Date.now();
-      const allDev = await db.from('devices').select('last_seen,codes(expires_at)');
-      const n = [allDev.data?.length||0, (allDev.data||[]).filter(x=>x.last_seen && now-new Date(x.last_seen)<300000).length, (allDev.data||[]).filter(x=>x.codes?.expires_at && new Date(x.codes.expires_at)<now).length, (c.data||[]).filter(x=>x.actif && (!x.expires_at || new Date(x.expires_at)>now)).length];
-      $$('#kpis .value').forEach((e,i)=>e.textContent = n[i]);
-      const act = $('#activity'); act.innerHTML='';
-      if(!d.data.length) act.innerHTML='<p class="empty">Aucune activité.</p>';
-      d.data.forEach(x=>act.append(el('div',{class:'row'}, el('div',{class:'main'}, el('div',{class:'title'}, x.nom||x.device_id), el('div',{class:'meta'}, `code ${x.codes?.code||'—'} • vu ${ago(x.last_seen)}`)), el('span',{class:`badge ${x.bloque?'danger':'ok'}`}, x.bloque?'Bloqué':'Actif'))));
-    };
-
-    pages.clients = async (view)=>{
-      view.innerHTML = `<h1>Clients</h1><p class="sub">Recherche et gestion</p>
-        <div class="toolbar"><input type="search" id="q" placeholder="Rechercher..."><div class="seg" id="filters"><button data-f="all" aria-pressed="true">Tous</button><button data-f="online">En ligne</button><button data-f="expired">Expirés</button><button data-f="blocked">Bloqués</button></div></div>
-        <div id="clist" class="list"><div class="skel"></div></div>`;
-      const {data,error} = await db.from('devices').select('*,codes(code,expires_at)').order('created_at',{ascending:false});
-      if(error) return $('#clist').innerHTML = `<p class="empty">Erreur: ${error.message}</p>`;
-      let filter='all', q='';
-      const draw = ()=>{
-        const now = Date.now();
-        const list = data.filter(x=>{
-          const end = x.codes?.expires_at && new Date(x.codes.expires_at) < now;
-          if(filter==='online' && !(x.last_seen && now-new Date(x.last_seen)<300000)) return false;
-          if(filter==='expired' && !end) return false;
-          if(filter==='blocked' && !x.bloque) return false;
-          return `${x.nom||''} ${x.device_id} ${x.codes?.code||''}`.toLowerCase().includes(q);
-        });
-        const box = $('#clist'); box.innerHTML='';
-        if(!list.length) return box.innerHTML='<p class="empty">Aucun client.</p>';
-        list.forEach(x=>box.append(el('div',{class:'row'}, el('div',{class:'main'}, el('div',{class:'title'}, x.nom||x.device_id), el('div',{class:'meta'}, `code ${x.codes?.code||'—'} • exp: ${fmtDate(x.codes?.expires_at)} • vu ${ago(x.last_seen)}`)), el('div',{class:'actions'}, el('span',{class:`badge ${x.bloque?'danger':'ok'}`}, x.bloque?'Bloqué':'Actif'), el('button',{class:'btn sm',onclick:async(e)=>{e.target.disabled=true; const r = await db.from('devices').update({bloque:!x.bloque}).eq('id',x.id); if(r.error){e.target.disabled=false; toast('Erreur','err');}else{x.bloque=!x.bloque; draw();}}}, x.bloque?'Débloquer':'Bloquer')))));
-      };
-      $('#q').oninput = e => { q = e.target.value.toLowerCase(); draw(); };
-      $$('#filters button').forEach(b=>b.onclick = ()=>{ $$('#filters button').forEach(x=>x.setAttribute('aria-pressed','false')); b.setAttribute('aria-pressed','true'); filter = b.dataset.f; draw(); });
-      draw();
-    };
-
-    pages.codes = async (view)=>{
-      view.innerHTML = `<h1>Codes</h1><p class="sub">Génération VIP</p>
-        <div class="card" style="margin-bottom:20px"><form id="form-code" class="form-grid c2">
-          <label class="field"><span>Nom (facultatif)</span><input name="nom"></label>
-          <label class="field"><span>Jours</span><input name="jours" type="number" min="1" value="30" required></label>
-          <label class="field"><span>Quota Go (vide = illimité)</span><input name="quota" type="number" min="1"></label>
-          <label class="field"><span>Appareils max</span><input name="max" type="number" min="1" value="1" required></label>
-          <div class="form-actions" style="grid-column:1/-1"><button class="btn primary">Créer le code</button></div>
-        </form></div>
-        <div class="toolbar"><input type="search" id="q-code" placeholder="Rechercher..."></div>
-        <div id="clist-codes" class="list"><div class="skel"></div></div>`;
-      const form = $('#form-code');
-      const {data, error} = await db.from('codes').select('*').order('created_at',{ascending:false}).limit(100);
-      if(error) return $('#clist-codes').innerHTML = `<p class="empty">Erreur: ${error.message}</p>`;
-      let q='';
-      const draw = ()=>{
-        const list = data.filter(x=>`${x.code} ${x.nom||''}`.toLowerCase().includes(q));
-        const box = $('#clist-codes'); box.innerHTML='';
-        if(!list.length) return box.innerHTML='<p class="empty">Aucun code.</p>';
-        list.forEach(x=>box.append(el('div',{class:'row'}, el('div',{class:'main'}, el('div',{class:'title'}, x.code), el('div',{class:'meta'}, `${x.nom||'Sans nom'} • exp: ${x.expires_at?fmtDate(x.expires_at):x.jours+' j'} • ${fmtSize(x.quota_go)} / ${x.max_appareils} app.`)), el('div',{class:'actions'}, el('span',{class:`badge ${x.actif?'ok':'off'}`}, x.actif?'Actif':'Inactif'), el('button',{class:'btn sm',onclick:()=>copy(x.code)},'Copier'), el('button',{class:'btn sm',onclick:async(e)=>{e.target.disabled=true; const r = await db.from('codes').update({actif:!x.actif}).eq('id',x.id); if(r.error){e.target.disabled=false; toast('Erreur','err');}else{x.actif=!x.actif; draw();}}}, x.actif?'Désactiver':'Activer')))));
-      };
-      $('#q-code').oninput = e => { q = e.target.value.toLowerCase(); draw(); };
-      form.onsubmit = async e => {
-        e.preventDefault(); const btn = form.querySelector('button'); btn.disabled=true;
-        const f = new FormData(form);
-        const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        const code = 'TCH-'+[...crypto.getRandomValues(new Uint8Array(12))].map(n=>abc[n%32]).join('');
-        const r = await db.from('codes').insert({code, nom:f.get('nom').trim()||null, jours:+f.get('jours'), quota_go:f.get('quota')?+f.get('quota'):null, max_appareils:+f.get('max'), created_by:state.user.id});
-        btn.disabled=false;
-        if(r.error) return toast(r.error.message,'err');
-        toast('Code créé : '+code); form.reset(); router();
-      };
-      draw();
-    };
-
-    const TYPES = {
-      D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'],
-      H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'],
-      S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'],
-      P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'],
-      L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'],
-      U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'],
-      V:['V2Ray / Xray','v2rayJson'],
-      Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'],
-      WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'],
-      RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload']
-    };
-
-    pages.serveurs = async (view)=>{
-      view.innerHTML = `<h1>Serveurs</h1><p class="sub">Configuration VPN</p>
-        <div class="card" style="margin-bottom:20px"><form id="form-srv">
-          <label class="field"><span>Protocole</span><select name="type" id="srv-type"></select></label>
-          <div id="srv-fields" class="form-grid c2"></div>
-          <div class="form-actions"><button class="btn primary" id="srv-submit">Enregistrer</button><button type="button" class="btn" id="srv-cancel" hidden>Annuler</button></div>
-        </form></div>
-        <div id="srv-list" class="list"><div class="skel"></div></div>`;
-      const form = $('#form-srv'), select = $('#srv-type'), fields = $('#srv-fields'), list = $('#srv-list');
-      let editing = null;
-      Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
-      function drawFields(v={}){
-        fields.innerHTML='';
-        ['Name','MyServer','Flag',...TYPES[select.value][1].split(' ')].forEach(k=>{
-          const label = el('label',{class:'field'}), big = /ayload|Json|Headers/.test(k);
-          const i = el(big?'textarea':'input',{name:k,value:v[k]||'',required:k==='Name'});
-          label.innerHTML = `<span>${k==='Name'?'Nom':k==='MyServer'?'Description':k==='Flag'?'Drapeau':k}</span>`;
-          label.append(i); fields.append(label);
-        });
-      }
-      select.onchange = () => drawFields(Object.fromEntries(new FormData(form))); drawFields();
-      async function load(){
-        const {data,error} = await db.from('servers').select('*').order('id');
-        if(error) return list.innerHTML = `<p class="empty">Erreur: ${error.message}</p>`;
-        list.innerHTML = '';
-        if(!data.length) return list.innerHTML = '<p class="empty">Aucun serveur.</p>';
-        data.forEach(x=>list.append(el('div',{class:'row'}, el('div',{class:'main'}, el('div',{class:'title'}, `${x.data.Flag||''} ${x.nom}`), el('div',{class:'meta'}, `${TYPES[x.type]?.[0]||x.type} — ${x.data.MyServer||''}`)), el('div',{class:'actions'}, el('button',{class:'btn sm',onclick:()=>{editing=x.id; select.value=x.type; drawFields(x.data); $('#srv-submit').textContent='Mettre à jour'; $('#srv-cancel').hidden=false; window.scrollTo(0,0);}},'Modifier'), el('button',{class:'btn sm danger',onclick:async()=>{if(!await confirmDialog('Supprimer ce serveur ?'))return; await db.from('servers').delete().eq('id',x.id); load(); toast('Supprimé');}},'Suppr.')))));
-      }
-      $('#srv-cancel').onclick = ()=>{ editing=null; form.reset(); drawFields(); $('#srv-submit').textContent='Enregistrer'; $('#srv-cancel').hidden=true; };
-      form.onsubmit = async e => {
-        e.preventDefault(); const btn = $('#srv-submit'); btn.disabled = true;
-        const values = Object.fromEntries(new FormData(form)); const type = values.type; delete values.type;
-        if(type==='V'){ try{ JSON.parse(values.v2rayJson); }catch{ btn.disabled=false; return toast('JSON invalide','err'); } }
-        const row = { nom:values.Name, type, data:values, created_by:state.user.id };
-        const r = await (editing ? db.from('servers').update(row).eq('id',editing) : db.from('servers').insert(row));
-        btn.disabled = false;
-        if(r.error) return toast(r.error.message,'err');
-        editing=null; form.reset(); drawFields(); $('#srv-submit').textContent='Enregistrer'; $('#srv-cancel').hidden=true; toast('Enregistré'); load();
-      };
-      load();
-    };
-
-    pages.generateur = async (view)=>{
-      view.innerHTML = `<h1>Générateur</h1><p class="sub">Fichier final</p>
-        <div class="card" style="margin-bottom:20px"><div class="form-grid c2">
-          <label class="field"><span>Version</span><input id="gen-ver" value="1.0"></label>
-          <label class="field"><span>Notes</span><input id="gen-notes" value="Mise à jour"></label>
-        </div><div class="form-actions">
-          <button class="btn primary" id="gen-btn">Générer</button>
-          <button class="btn" id="gen-copy" disabled>Copier</button>
-          <button class="btn" id="gen-dl" disabled>Télécharger</button>
-          <button class="btn" id="gen-save" disabled>Sauvegarder</button>
-        </div></div><textarea id="gen-out" rows="15" readonly placeholder="Résultat..."></textarea>`;
-      const out = $('#gen-out'), btn = $('#gen-btn'), btnCopy = $('#gen-copy'), btnDl = $('#gen-dl'), btnSave = $('#gen-save');
-      const REQ = 'ServerIP ProxyIP ProxyPort ServerUser ServerPass ServerPort SSLPort Payload SNI SlowChave NameServer SlowDns udpserver udpauth udpobfs udpbuffer udpdown udpup v2rayJson hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload rtHost rtPort rtPayload'.split(' ');
-      let payload = null;
-      btn.onclick = async () => {
-        btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
-        const {data,error} = await db.from('servers').select('*').order('id');
-        btn.disabled=false; btn.textContent='Générer';
-        if(error) return toast(error.message,'err');
-        if(!data.length) return toast('Ajoutez d’abord un serveur.','err');
-        const Servers = data.map(x=>{ const o={Name:'',MyServer:'',Flag:''}; REQ.forEach(k=>o[k]=''); Object.entries(x.data).forEach(([k,v])=>{if(v!=='')o[k]=v;}); ['S','P','H','D','L','V','U','Y','WS','RT'].forEach(t=>o['ZacDevz'+t]=(x.type===t)); return o; });
-        payload = {Version:$('#gen-ver').value, ReleaseNotes:$('#gen-notes').value, Servers};
-        out.value = JSON.stringify(payload, null, 2);
-        btnCopy.disabled=false; btnDl.disabled=false; btnSave.disabled=false; toast('Généré');
-      };
-      btnCopy.onclick = () => copy(out.value);
-      btnDl.onclick = () => { download(`config-${$('#gen-ver').value}.json`, out.value); toast('Téléchargé'); };
-      btnSave.onclick = async () => {
-        btnSave.disabled=true;
-        const r = await db.from('releases').insert({version:payload.Version, notes:payload.ReleaseNotes, payload, created_by:state.user.id});
-        btnSave.disabled=false;
-        if(r.error) return toast(r.error.message,'err');
-        toast('Sauvegardé dans l\'historique');
-      };
-    };
-
-    pages.admins = async (view)=>{
-      view.innerHTML = `<h1>Admins</h1><p class="sub">Gérer les accès (admin uniquement)</p>
-        <div class="card" style="margin-bottom:20px"><form id="form-adm">
-          <label class="field"><span>User ID Supabase (UUID)</span><input name="uid" required></label>
-          <label class="field"><span>Rôle</span><select name="role"><option value="revendeur">Revendeur (lecture)</option><option value="admin">Admin (total)</option></select></label>
-          <div class="form-actions"><button class="btn primary">Ajouter l'accès</button></div>
-        </form></div>
-        <div id="adm-list" class="list"></div>`;
-      const list = $('#adm-list');
-      const draw = async () => {
-        const {data,error} = await db.from('admins').select('*');
-        if(error) return list.innerHTML = `<p class="empty">${error.message}</p>`;
-        list.innerHTML = '';
-        data.forEach(x=>list.append(el('div',{class:'row'}, el('div',{class:'main'}, el('div',{class:'title'}, x.user_id), el('div',{class:'meta'}, `Depuis ${fmtDate(x.created_at)}`)), el('div',{class:'actions'}, el('span',{class:'badge ok'}, x.role), el('button',{class:'btn sm danger',onclick:async()=>{if(x.user_id===state.user.id)return toast('Impossible sur soi-même.','err'); if(!await confirmDialog('Révoquer ?'))return; await db.from('admins').delete().eq('user_id',x.user_id); draw();}},'Suppr.')))));
-      };
-      $('#form-adm').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); const r = await db.from('admins').insert({user_id:f.get('uid'), role:f.get('role')}); if(r.error)return toast(r.error.message,'err'); e.target.reset(); draw(); toast('Ajouté'); };
-      draw();
-    };
-
-    function renderParametres(view){
-      view.innerHTML = `<h1>Paramètres</h1><p class="sub">Configuration</p>
-        <div class="card" style="margin-bottom:20px"><h3>Thème</h3><div class="seg" style="display:inline-flex;margin-top:10px"><button onclick="document.documentElement.dataset.theme='light'">Clair</button><button onclick="document.documentElement.dataset.theme='dark'">Sombre</button><button onclick="delete document.documentElement.dataset.theme">Auto</button></div></div>
-        <div class="card"><h3>Session</h3><p class="sub">Connecté : <strong>${state.user.email}</strong> (${state.role})</p><button class="btn danger" onclick="db.auth.signOut().then(()=>location.reload())">Se déconnecter</button></div>`;
-    }
-
-    async function checkAuth(){
-      const {data:{session}} = await db.auth.getSession();
-      if(!session) { document.getElementById('loading-screen').hidden=true; $('#login-wrap').hidden=false; return; }
-      const {data,error} = await db.from('admins').select('role').eq('user_id',session.user.id).maybeSingle();
-      if(error||!data) { await db.auth.signOut(); document.getElementById('loading-screen').hidden=true; $('#login-wrap').hidden=false; $('#login-msg').textContent='Accès refusé (vérifie la table admins).'; return; }
-      state.user=session.user; state.role=data.role;
-      $('#status').textContent = `${state.role} — ${session.user.email}`;
-      $('#live-dot').classList.remove('off');
-      document.getElementById('loading-screen').hidden=true; $('#app').hidden=false;
-      if(!location.hash) location.hash='accueil';
-      router();
-    }
-
-    window.addEventListener('hashchange', router);
-    $('#login').onsubmit = async (e) => {
-      e.preventDefault(); const btn = $('#login-btn'); btn.disabled=true; btn.textContent='Connexion...';
-      const {error} = await db.auth.signInWithPassword({email:$('#email').value.trim(), password:$('#password').value});
-      btn.disabled=false; btn.textContent='Se connecter';
-      if(error) $('#login-msg').textContent=error.message;
-      else { $('#login-wrap').hidden=true; document.getElementById('loading-screen').hidden=false; checkAuth(); }
-    };
-    checkAuth();
-  } catch (e) {
-    document.getElementById('loading-screen').innerHTML = `<div style="color:var(--danger);padding:20px;text-align:center;"><strong>Erreur critique</strong><br>${e.message}</div>`;
+  function renderNav(){
+    const html = Object.entries(PAGES).filter(([k,p])=>!p.adminOnly||state.role==='admin').map(([k,p])=>`<a href="#${k}" ${k===state.page?'aria-current="page"':''}><span>${p.i}</span>${p.l}</a>`).join('');
+    $('#nav-desktop').innerHTML = html + `<div class="sep"></div><a href="#parametres" ${state.page==='parametres'?'aria-current="page"':''}><span>⚙️</span>Paramètres</a><div class="foot">Rôle: ${state.role} ${state.role==='revendeur'?`<br>Crédits: ${state.credits}`:''}</div>`;
+    $('#nav-mobile').innerHTML = Object.entries(PAGES).filter(([k,p])=>!p.adminOnly||state.role==='admin').slice(0,5).map(([k,p])=>`<a href="#${k}" ${k===state.page?'aria-current="page"':''}><span>${p.i}</span>${p.l}</a>`).join('');
   }
+
+  async function router(){
+    const key = location.hash.slice(1) || 'accueil';
+    state.page = PAGES[key] || key==='parametres' ? key : 'accueil';
+    if(PAGES[state.page]?.adminOnly && state.role!=='admin'){ location.hash='accueil'; return; }
+    renderNav(); const v = $('#view'); v.innerHTML='';
+    if(state.page==='parametres') return renderParams(v);
+    if(!pages[state.page]) return v.innerHTML='<p class="empty">Introuvable</p>';
+    try{ await pages[state.page](v); }catch(e){ v.innerHTML=`<p class="empty">Erreur : ${e.message}</p>`; }
+  }
+
+  const pages = {};
+
+  pages.accueil = async (v)=>{
+    v.innerHTML = `<h1>Accueil</h1><p class="sub">Vue d'ensemble</p><div class="grid c2" id="kpis">${['Clients','En ligne','Expirés','Codes actifs'].map(l=>`<div class="card kpi"><div class="label">${l}</div><div class="value"><span class="spin"></span></div></div>`).join('')}</div>`;
+    const [d,c] = await Promise.all([db.from('devices').select('*,codes(expires_at)'), db.from('codes').select('actif,expires_at')]);
+    const now=Date.now(); const n=[d.data?.length||0, (d.data||[]).filter(x=>x.last_seen&&now-new Date(x.last_seen)<300000).length, (d.data||[]).filter(x=>x.codes?.expires_at&&new Date(x.codes.expires_at)<now).length, (c.data||[]).filter(x=>x.actif&&(!x.expires_at||new Date(x.expires_at)>now)).length];
+    $$('#kpis .value').forEach((e,i)=>e.textContent=n[i]);
+  };
+
+  pages.clients = async (v)=>{
+    v.innerHTML = `<h1>Clients</h1><div class="toolbar"><input type="search" id="q" placeholder="Rechercher..."></div><div id="list" class="list"><div class="skel"></div></div>`;
+    const {data} = await db.from('devices').select('*,codes(code,expires_at)').order('created_at',{ascending:false});
+    const draw = (q='')=>{
+      const box=$('#list'); box.innerHTML='';
+      const list = data.filter(x=>`${x.nom}${x.device_id}${x.codes?.code}`.toLowerCase().includes(q));
+      if(!list.length) return box.innerHTML='<p class="empty">Aucun client.</p>';
+      list.forEach(x=>box.append(el('div',{class:'row'},el('div',{class:'main'},el('div',{class:'title'},x.nom||x.device_id),el('div',{class:'meta'},`Code: ${x.codes?.code||'—'} • Exp: ${fmtDate(x.codes?.expires_at)}`)),el('span',{class:`badge ${x.bloque?'danger':'ok'}`},x.bloque?'Bloqué':'Actif'),el('button',{class:'btn sm',onclick:async()=>{if(state.role!=='admin')return toast('Réservé admin','err'); await db.from('devices').update({bloque:!x.bloque}).eq('id',x.id);x.bloque=!x.bloque;draw(q);}},'Bloquer'))));
+    };
+    $('#q').oninput = e => draw(e.target.value.toLowerCase()); draw();
+  };
+
+  pages.codes = async (v)=>{
+    v.innerHTML = `<h1>Codes</h1><p class="sub">Gestion des accès</p>
+      <div class="card" style="margin-bottom:20px"><form id="f"><div class="form-grid c2">
+        <label class="field"><span>Quantité à générer</span><input name="qte" type="number" value="1" min="1" max="100" required></label>
+        <label class="field"><span>Durée (jours)</span><input name="jours" type="number" value="30" required></label>
+        <label class="field"><span>Nom (optionnel)</span><input name="nom"></label>
+        <label class="field"><span>Prix en crédits / code</span><input name="cost" type="number" value="1" min="0" required></label>
+      </div><div class="form-actions"><button class="btn primary">Générer</button><button type="button" class="btn" id="csv">Export CSV</button></div></form></div>
+      <div id="list" class="list"><div class="skel"></div></div>`;
+    
+    let codesData = [];
+    const load = async()=>{
+      let req = db.from('codes').select('*').order('created_at',{ascending:false}).limit(100);
+      if(state.role === 'revendeur') req = req.eq('created_by', state.user.id);
+      const {data} = await req;
+      codesData = data || []; 
+      const box=$('#list'); box.innerHTML='';
+      if(!codesData.length) return box.innerHTML='<p class="empty">Aucun code.</p>';
+      codesData.forEach(x=>box.append(el('div',{class:'row'},el('div',{class:'main'},el('div',{class:'title'},x.code),el('div',{class:'meta'},`${x.nom||'Sans nom'} • ${x.jours}j • ${x.cost||1} crédit(s)`)),el('div',{class:'actions'},el('span',{class:`badge ${x.actif?'ok':'off'}`},x.actif?'Actif':'Inactif'),el('button',{class:'btn sm',onclick:()=>copy(x.code)},'Copier'),el('button',{class:'btn sm',onclick:async()=>{if(state.role!=='admin')return toast('Réservé admin','err'); await db.from('codes').update({actif:!x.actif}).eq('id',x.id);load();}},x.actif?'Désactiver':'Activer')))));
+    };
+    
+    $('#f').onsubmit = async e => {
+      e.preventDefault(); const f = new FormData(e.target); const qte = +f.get('qte'); const cost = +f.get('cost');
+      if(state.role === 'revendeur' && state.credits < (qte * cost)) return toast('Crédits insuffisants !', 'err');
+      
+      const toInsert = [];
+      const abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      for(let i=0;i<qte;i++){ toInsert.push({code:'TCH-'+[...crypto.getRandomValues(new Uint8Array(12))].map(n=>abc[n%32]).join(''), nom:f.get('nom')||null, jours:+f.get('jours'), cost, max_appareils:1, created_by:state.user.id}); }
+      const {error} = await db.from('codes').insert(toInsert);
+      if(error) return toast(error.message, 'err');
+      
+      if(state.role === 'revendeur') {
+        state.credits -= (qte * cost);
+        await db.from('admins').update({credits: state.credits}).eq('user_id', state.user.id);
+        renderNav();
+      }
+      toast(`${qte} code(s) généré(s)`); load();
+    };
+    
+    $('#csv').onclick = ()=>{
+      const csv = "Code,Nom,Jours,Actif\n" + codesData.map(x=>`${x.code},${x.nom||''},${x.jours},${x.actif}`).join("\n");
+      download('codes.csv', csv);
+    };
+    load();
+  };
+
+  pages.serveurs = async (v)=>{
+    v.innerHTML = `<h1>Serveurs</h1><p class="sub">Configuration VPN</p><div id="list" class="list"><div class="skel"></div></div>`;
+    const {data} = await db.from('servers').select('*');
+    const box=$('#list'); box.innerHTML='';
+    if(!data?.length) return box.innerHTML='<p class="empty">Aucun serveur.</p>';
+    data.forEach(x=>box.append(el('div',{class:'row'},el('div',{class:'main'},el('div',{class:'title'},x.nom),el('div',{class:'meta'},x.type)),el('div',{class:'actions'},el('button',{class:'btn sm',onclick:()=>{if(state.role!=='admin')return toast('Réservé admin','err'); toast('Modification bientôt disponible','ok');}},'Modifier'),el('button',{class:'btn sm danger',onclick:async()=>{if(state.role!=='admin')return toast('Réservé admin','err'); if(await confirmDialog('Supprimer ?')){await db.from('servers').delete().eq('id',x.id); router();}}},'Suppr.')))));
+  };
+
+  pages.generateur = async (v)=>{
+    v.innerHTML = `<h1>Générateur</h1><p class="sub">Configuration finale pour l'app VPN</p>
+      <div class="card" style="margin-bottom:20px"><div class="form-grid c2">
+        <label class="field"><span>Version</span><input id="gen-ver" value="1.0"></label>
+        <label class="field"><span>Notes</span><input id="gen-notes" value="Mise à jour"></label>
+      </div><div class="form-actions"><button class="btn primary" id="gen-btn">Générer</button><button class="btn" id="gen-copy" disabled>Copier</button><button class="btn" id="gen-dl" disabled>Télécharger</button></div></div>
+      <textarea id="gen-out" rows="15" readonly placeholder="Résultat..."></textarea>`;
+    const out = $('#gen-out'), btn = $('#gen-btn'), btnCopy = $('#gen-copy'), btnDl = $('#gen-dl');
+    btn.onclick = async () => {
+      btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
+      const {data} = await db.from('servers').select('*');
+      btn.disabled=false; btn.textContent='Générer';
+      if(!data?.length) return toast('Aucun serveur configuré','err');
+      const Servers = data.map(x=>{ const o={Name:x.nom,Type:x.type,...x.data}; return o; });
+      out.value = JSON.stringify({Version:$('#gen-ver').value, ReleaseNotes:$('#gen-notes').value, Servers}, null, 2);
+      btnCopy.disabled=false; btnDl.disabled=false;
+    };
+    btnCopy.onclick = () => copy(out.value);
+    btnDl.onclick = () => { const u=URL.createObjectURL(new Blob([out.value]));const a=el('a',{href:u,download:'config.json'});document.body.append(a);a.click();a.remove(); };
+  };
+
+  pages.admins = async (v)=>{
+    v.innerHTML = `<h1>Staff & Revendeurs</h1><p class="sub">Gérer les accès et les crédits</p>
+      <div class="card" style="margin-bottom:20px"><form id="f">
+        <label class="field"><span>User ID (UUID Supabase)</span><input name="uid" required></label>
+        <label class="field"><span>Rôle</span><select name="role"><option value="revendeur">Revendeur</option><option value="admin">Admin</option></select></label>
+        <label class="field"><span>Crédits initiaux</span><input name="credits" type="number" value="0" min="0"></label>
+        <div class="form-actions"><button class="btn primary">Ajouter</button></div>
+      </form></div>
+      <div id="list" class="list"></div>`;
+    const load = async()=>{
+      const {data} = await db.from('admins').select('*'); const box=$('#list'); box.innerHTML='';
+      data.forEach(x=>{
+        const creditInput = el('input',{type:'number',value:x.credits||0,style:'width:80px;padding:4px;border-radius:6px;border:1px solid var(--line);margin-right:8px'});
+        const updateBtn = el('button',{class:'btn sm',text:'Mettre à jour',onclick:async()=>{
+          await db.from('admins').update({credits: +creditInput.value}).eq('user_id',x.user_id);
+          toast('Crédits mis à jour'); load();
+        }});
+        box.append(el('div',{class:'row'},
+          el('div',{class:'main'},el('div',{class:'title'},x.user_id),el('div',{class:'meta'},`Rôle: ${x.role}`)),
+          el('div',{class:'actions'}, el('span',{class:'badge warn'},`${x.credits||0} crédits`), creditInput, updateBtn, el('button',{class:'btn sm danger',onclick:async()=>{if(await confirmDialog('Supprimer cet accès ?')){await db.from('admins').delete().eq('user_id',x.user_id);load();}}},'Suppr.'))
+        ));
+      });
+    };
+    $('#f').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); const r = await db.from('admins').insert({user_id:f.get('uid'), role:f.get('role'), credits:+f.get('credits')}); if(r.error)return toast(r.error.message,'err'); e.target.reset(); load(); toast('Ajouté'); };
+    load();
+  };
+
+  function renderParams(v){
+    v.innerHTML = `<h1>Paramètres</h1><div class="card"><p>Connecté : <strong>${state.user.email}</strong> (${state.role})</p><button class="btn danger" onclick="db.auth.signOut().then(()=>location.reload())">Déconnexion</button></div>`;
+  }
+
+  async function init(){
+    const {data:{session}} = await db.auth.getSession();
+    if(!session) { $('#loading-screen').hidden=true; $('#login-wrap').hidden=false; return; }
+    const {data, error} = await db.from('admins').select('role, credits').eq('user_id',session.user.id).maybeSingle();
+    if(!data) { await db.auth.signOut(); $('#loading-screen').hidden=true; $('#login-wrap').hidden=false; return; }
+    state.user=session.user; state.role=data.role; state.credits=data.credits||0;
+    $('#status').textContent = `${state.role} — ${session.user.email}`; $('#live-dot').classList.remove('off');
+    $('#loading-screen').hidden=true; $('#app').hidden=false;
+    if(!location.hash) location.hash='accueil'; router();
+  }
+
+  window.addEventListener('hashchange', router);
+  $('#login').onsubmit = async e => { e.preventDefault(); const {error} = await db.auth.signInWithPassword({email:$('#email').value,password:$('#password').value}); if(error)$('#login-msg').textContent=error.message; else location.reload(); };
+  init();
 }
 </script>
 </body>
