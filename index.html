@@ -3,313 +3,615 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#08745c">
-<title>Tchiroma VPN — Dashboard</title>
+<meta name="theme-color" content="#090e17">
+<title>Tchiroma VPN — Panel</title>
+<!-- Ajout de la police Inter pour le style -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f6f8f7;--bg-2:#eef3f1;--card:#fff;--ink:#0c1c18;--soft:#587069;--line:#e1e8e5;--go:#0a8f70;--go-ink:#fff;--danger:#d64545;--radius:16px;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);--tr:.18s ease;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0a1613;--bg-2:#0f1f1b;--card:#13241f;--ink:#e8f2ee;--soft:#8fa8a0;--line:#1e332d;--go:#3dd3ae;--go-ink:#03120e;--danger:#ef6b6b;color-scheme:dark}}
-*{box-sizing:border-box}html,body{height:100%}body{margin:0;font:15px/1.55 ui-sans-serif,system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
-a{color:var(--go);text-decoration:none}button{font:inherit}input,select,textarea{font:inherit}
-header.app-bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;background:color-mix(in oklab,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.brand strong{font-size:1.05rem}.brand small{display:block;font-size:.75rem;color:var(--soft)}
-.dot{width:8px;height:8px;border-radius:99px;background:var(--go);display:inline-block;margin-right:6px}.dot.off{background:var(--danger)}
-nav.sidebar{position:fixed;inset:0 auto 0 0;width:220px;padding:calc(18px + env(safe-area-inset-top)) 12px 18px;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;z-index:20}
-nav.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--soft);font-weight:600;font-size:.92rem}
-nav.sidebar a[aria-current]{background:color-mix(in oklab,var(--go) 14%,transparent);color:var(--go)}
-nav.sidebar .sep{flex:1}nav.sidebar .foot{padding:8px;font-size:.72rem;color:var(--soft)}
-main{padding:22px;max-width:1000px;margin:0 auto;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
-@media(min-width:860px){body{padding-left:220px}header.app-bar{position:static}main{padding-bottom:40px}}
-h1{font-size:1.55rem;margin:0 0 4px}.sub{color:var(--soft);margin:0 0 18px;font-size:.92rem}h2{font-size:1.05rem;margin:26px 0 10px}
-.grid{display:grid;gap:14px}@media(min-width:640px){.grid.c2{grid-template-columns:1fr 1fr}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
-.kpi .label{color:var(--soft);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}.kpi .value{font-size:2rem;font-weight:800;margin-top:4px}
-.list{display:flex;flex-direction:column;gap:10px}
-.row{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
-.row .main{flex:1;min-width:0}.row .title{font-weight:700}.row .meta{font-size:.82rem;color:var(--soft);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
-.row .actions{display:flex;gap:6px;flex-wrap:wrap}
-.badge{padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:700}.badge.ok{background:color-mix(in oklab,var(--go) 18%,transparent);color:var(--go)}.badge.danger{background:color-mix(in oklab,var(--danger) 16%,transparent);color:var(--danger)}.badge.off{background:var(--bg-2);color:var(--soft)}.badge.warn{background:#fff3cd;color:#856404}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer;transition:var(--tr);text-decoration:none}
-.btn:disabled{opacity:.5}.btn.primary{background:var(--go);color:var(--go-ink);border-color:transparent}.btn.danger{color:var(--danger);border-color:var(--danger)}.btn.sm{padding:6px 10px;font-size:.82rem}.btn.block{width:100%}
-label.field{display:block;margin:10px 0}label.field>span{display:block;font-size:.82rem;font-weight:600;color:var(--soft);margin-bottom:6px}
-input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg-2);color:var(--ink);outline:none}
-input:focus,select:focus,textarea:focus{border-color:var(--go);background:var(--card)}
-textarea{resize:vertical;min-height:90px;font-family:monospace;font-size:.85rem}
-.form-grid{display:grid;gap:0 14px}@media(min-width:640px){.form-grid.c2{grid-template-columns:1fr 1fr}}
-.form-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
-.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}.toolbar input[type=search]{flex:1;min-width:180px}
-.empty{text-align:center;padding:40px 20px;color:var(--soft)}.skel{height:14px;border-radius:8px;background:var(--bg-2);animation:sk 1.2s infinite}@keyframes sk{to{opacity:.5}}
-.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:99px;display:inline-block;animation:sp .7s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
-#toasts{position:fixed;bottom:20px;right:20px;z-index:60;display:flex;flex-direction:column;gap:8px}
-.toast{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:12px 14px;border-radius:12px;box-shadow:var(--shadow);font-size:.9rem}
-.toast.ok{border-left:4px solid var(--go)}.toast.err{border-left:4px solid var(--danger)}
-#login-wrap{min-height:100dvh;display:grid;place-items:center;padding:24px}
-#login{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--shadow)}
-nav.mobile{display:none}
-@media(max-width:859px){nav.sidebar{display:none}nav.mobile{display:flex;position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);z-index:30;padding-bottom:env(safe-area-inset-bottom)}nav.mobile a{flex:1;text-align:center;padding:10px 4px;color:var(--soft);font-size:.68rem;font-weight:600;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px}nav.mobile a[aria-current]{color:var(--go)}}
-[hidden]{display:none!important}
+:root {
+  --bg: #090e17;        /* Fond très sombre bleuté */
+  --bg-card: #111827;   /* Fond des cartes */
+  --bg-hover: #1f2937;  /* Survol */
+  --border: #1f2937;    /* Bordures */
+  --text: #f3f4f6;      /* Texte principal */
+  --text-muted: #9ca3af;/* Texte secondaire */
+  --primary: #0ea5e9;   /* Bleu Cyan */
+  --primary-hover: #0284c7;
+  --danger: #ef4444;    /* Rouge */
+  --success: #10b981;   /* Vert */
+  --sidebar-width: 260px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Inter', sans-serif;
+  background-color: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  min-height: 100vh;
+}
+a { color: var(--primary); text-decoration: none; }
+input, select, textarea, button { font-family: inherit; font-size: 14px; }
+button { cursor: pointer; border: none; background: none; color: inherit; }
+
+/* --- SIDEBAR --- */
+.sidebar {
+  width: var(--sidebar-width);
+  background: var(--bg-card);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: fixed;
+  top: 0; bottom: 0; left: 0;
+  z-index: 100;
+  transform: translateX(-100%);
+  transition: transform 0.3s ease;
+}
+.sidebar.open { transform: translateX(0); }
+.sidebar-header {
+  padding: 20px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-header .logo-icon {
+  width: 32px; height: 32px;
+  background: var(--primary);
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+.sidebar-header h1 { font-size: 18px; font-weight: 700; }
+.sidebar-header small { display: block; font-size: 11px; color: var(--text-muted); font-weight: 400; }
+
+.sidebar-nav { padding: 16px 8px; flex: 1; overflow-y: auto; }
+.sidebar-nav a {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 16px;
+  color: var(--text-muted);
+  border-radius: 8px;
+  font-weight: 500;
+  margin-bottom: 4px;
+  transition: 0.2s;
+}
+.sidebar-nav a:hover { background: var(--bg-hover); color: var(--text); }
+.sidebar-nav a.active {
+  background: rgba(14, 165, 233, 0.1);
+  color: var(--primary);
+  border-left: 3px solid var(--primary);
+  border-radius: 4px 8px 8px 4px;
+}
+.sidebar-nav a svg { width: 20px; height: 20px; }
+
+.sidebar-footer {
+  padding: 16px;
+  border-top: 1px solid var(--border);
+}
+.user-profile {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--bg-hover);
+  padding: 10px;
+  border-radius: 8px;
+}
+.user-avatar {
+  width: 36px; height: 36px;
+  background: var(--primary);
+  color: #fff;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: bold;
+}
+.user-info p { font-size: 13px; font-weight: 600; }
+.user-info small { font-size: 11px; color: var(--danger); background: rgba(239,68,68,0.1); padding: 2px 6px; border-radius: 4px; }
+
+/* --- MAIN CONTENT --- */
+.main-content {
+  flex: 1;
+  margin-left: 0;
+  transition: margin-left 0.3s ease;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+@media (min-width: 1024px) {
+  .sidebar { transform: translateX(0); }
+  .main-content { margin-left: var(--sidebar-width); }
+  .mobile-header { display: none; }
+}
+
+/* --- HEADER MOBILE --- */
+.mobile-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 50;
+}
+.mobile-header h2 { font-size: 16px; display: flex; align-items: center; gap: 8px; }
+.menu-btn { padding: 8px; color: var(--text-muted); }
+
+/* --- PAGE CONTENT --- */
+.page { padding: 24px; max-width: 1200px; margin: 0 auto; width: 100%; }
+.page-header { margin-bottom: 24px; }
+.page-header h1 { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
+.page-header p { color: var(--text-muted); font-size: 14px; }
+
+/* --- CARDS --- */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.card-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 16px;
+}
+.card-header h3 { font-size: 16px; font-weight: 600; }
+
+/* --- KPI GRID (comme la photo) --- */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.kpi-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+}
+.kpi-icon {
+  width: 40px; height: 40px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 12px;
+}
+.kpi-icon.blue { background: rgba(14, 165, 233, 0.1); color: var(--primary); }
+.kpi-icon.green { background: rgba(16, 185, 129, 0.1); color: var(--success); }
+.kpi-icon.red { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
+.kpi-value { font-size: 24px; font-weight: 700; line-height: 1; }
+.kpi-label { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+/* --- FORMS & BUTTONS --- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  transition: 0.2s;
+}
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-danger {
+  background: rgba(239, 68, 68, 0.1);
+  color: var(--danger);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+.btn-danger:hover { background: rgba(239, 68, 68, 0.2); }
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+
+.input-group { margin-bottom: 16px; }
+.input-group label { display: block; font-size: 13px; color: var(--text-muted); margin-bottom: 6px; }
+.input-group input, .input-group select, .input-group textarea {
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 10px 12px;
+  border-radius: 8px;
+  outline: none;
+  transition: border 0.2s;
+}
+.input-group input:focus, .input-group select:focus { border-color: var(--primary); }
+
+/* --- LIST ITEMS --- */
+.list-item {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+  margin-bottom: 12px;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+}
+.item-info p { font-weight: 600; font-size: 14px; }
+.item-info small { color: var(--text-muted); font-size: 12px; }
+.item-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* --- BADGES --- */
+.badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+.badge-success { background: rgba(16, 185, 129, 0.1); color: var(--success); }
+.badge-danger { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
+.badge-warning { background: rgba(245, 158, 11, 0.1); color: #f59e0b; }
+
+/* --- LOGIN SCREEN --- */
+#login-screen {
+  position: fixed; inset: 0; background: var(--bg);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; z-index: 9999;
+}
+.login-box {
+  width: 100%; max-width: 400px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 32px;
+}
+.login-box h2 { font-size: 24px; text-align: center; margin-bottom: 8px; }
+.login-box p { text-align: center; color: var(--text-muted); font-size: 14px; margin-bottom: 24px; }
+.login-box .btn { width: 100%; margin-top: 10px; }
+
+/* --- UTILS --- */
+.hidden { display: none !important; }
+.flex-between { display: flex; justify-content: space-between; align-items: center; }
+.grid-2 { display: grid; grid-template-columns: 1fr; gap: 16px; }
+@media(min-width: 640px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+
+/* Toast */
+#toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; }
+.toast {
+  background: var(--bg-card); color: var(--text); border: 1px solid var(--border);
+  padding: 12px 16px; border-radius: 8px; font-size: 14px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+  border-left: 4px solid var(--primary);
+}
+.toast.error { border-left-color: var(--danger); }
 </style>
 </head>
 <body>
 
-<div id="loading-screen" style="display:flex;justify-content:center;align-items:center;height:100dvh;flex-direction:column;color:var(--go);font-weight:bold;"><div class="spin" style="width:30px;height:30px;border-width:3px;"></div></div>
-
-<div id="login-wrap" hidden>
-  <form id="login">
-    <h1>Tchiroma VPN</h1><p class="sub">Espace sécurisé.</p>
-    <label class="field"><span>E-mail</span><input id="email" type="email" required></label>
-    <label class="field"><span>Mot de passe</span><input id="password" type="password" required></label>
-    <button class="btn primary block" id="login-btn">Connexion</button>
-    <p id="login-msg" style="color:var(--danger);margin-top:10px"></p>
+<!-- ÉCRAN DE CONNEXION -->
+<div id="login-screen">
+  <form class="login-box" id="login-form">
+    <h2>Connexion</h2>
+    <p>Accédez à votre panel Tchiroma VPN</p>
+    <div class="input-group">
+      <label>Adresse E-mail</label>
+      <input type="email" id="login-email" required placeholder="votre@email.com">
+    </div>
+    <div class="input-group">
+      <label>Mot de passe</label>
+      <input type="password" id="login-password" required placeholder="••••••••">
+    </div>
+    <button type="submit" class="btn btn-primary" id="login-btn">Se connecter</button>
+    <p id="login-error" style="color:var(--danger); font-size:13px; margin-top:12px; text-align:center;"></p>
   </form>
 </div>
 
-<div id="app" hidden>
-  <header class="app-bar"><div class="brand"><strong><span class="dot" id="live-dot"></span>Tchiroma VPN</strong><small id="status"></small></div></header>
-  <nav class="sidebar" id="nav-desktop"></nav>
-  <main id="view"></main>
-  <nav class="mobile" id="nav-mobile"></nav>
+<!-- APPLICATION PRINCIPALE -->
+<div id="app" class="hidden" style="display:flex; width:100%;">
+  
+  <!-- SIDEBAR -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-icon">🛡️</div>
+      <div>
+        <h1>Tchiroma VPN</h1>
+        <small>Panneau de contrôle</small>
+      </div>
+      <button class="menu-btn" id="close-sidebar" style="margin-left:auto; display:none;">✕</button>
+    </div>
+    
+    <div class="sidebar-nav" id="nav-links">
+      <!-- Rempli par JS -->
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="user-profile">
+        <div class="user-avatar" id="user-avatar">A</div>
+        <div class="user-info">
+          <p id="user-email">admin@...</p>
+          <small id="user-role">Admin</small>
+        </div>
+      </div>
+      <button class="btn btn-danger btn-sm" style="width:100%; margin-top:12px;" onclick="db.auth.signOut().then(()=>location.reload())">Déconnexion</button>
+    </div>
+  </nav>
+
+  <!-- CONTENU -->
+  <div class="main-content">
+    <header class="mobile-header">
+      <button class="menu-btn" id="open-sidebar">☰</button>
+      <h2>🛡️ Tchiroma VPN</h2>
+      <div style="width:24px;"></div>
+    </header>
+    
+    <main id="page-content" class="page">
+      <!-- Rempli par JS -->
+    </main>
+  </div>
 </div>
-<div id="toasts"></div>
+
+<div id="toast-container"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-if (!window.supabase) {
-  document.getElementById('loading-screen').innerHTML = `<div style="color:var(--danger);text-align:center;">Erreur fatale: Supabase non chargé.</div>`;
-} else {
-  const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
-  const state = { user:null, role:null, page:'accueil', credits:0 };
-  
-  const $ = (s,r=document)=>r.querySelector(s);
-  const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
-  const el = (t,p={},...k)=>{const n=document.createElement(t);for(const[a,b]of Object.entries(p)){if(a==='class')n.className=b;else if(a==='html')n.innerHTML=b;else if(a==='text')n.textContent=b;else if(a.startsWith('on'))n[a]=b;else n.setAttribute(a,b)}k.flat().forEach(c=>c!=null&&n.append(c));return n};
-  const toast = (m,t='ok')=>{const d=el('div',{class:`toast ${t}`,text:m});$('#toasts').append(d);setTimeout(()=>d.remove(),3000)};
-  const fmtDate = i=> i? new Date(i).toLocaleDateString('fr-FR') : '—';
-  const copy = t=>{navigator.clipboard.writeText(t);toast('Copié','ok')};
-  const download = (n,c)=>{const u=URL.createObjectURL(new Blob([c],{type:'text/csv'}));const a=el('a',{href:u,download:n});document.body.append(a);a.click();a.remove();URL.revokeObjectURL(u)};
-  const confirmDialog = (msg)=> new Promise(res=>{
-    const d = el('dialog',{style:'padding:20px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);text-align:center;'}, el('h3',{text:msg}), el('div',{style:'display:flex;gap:10px;justify-content:center;margin-top:20px'}, el('button',{class:'btn',onclick:()=>{d.close();res(false);}},'Annuler'), el('button',{class:'btn danger',onclick:()=>{d.close();res(true);}},'Confirmer')));
-    document.body.append(d); d.showModal(); d.addEventListener('close',()=>d.remove());
-  });
+const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
+const state = { user: null, role: null, credits: 0, currentPage: 'dashboard' };
 
-  const PAGES = { 
-    accueil:{l:'Accueil',i:'🏠'}, 
-    clients:{l:'Clients',i:'👥'}, 
-    codes:{l:'Codes',i:'🎟️'}, 
-    serveurs:{l:'Serveurs',i:'🌐'}, 
-    generateur:{l:'Générateur',i:'⚙️'}, 
-    admins:{l:'Staff',i:'🛡️', adminOnly:true} 
-  };
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 
-  function renderNav(){
-    const html = Object.entries(PAGES).filter(([k,p])=>!p.adminOnly||state.role==='admin').map(([k,p])=>`<a href="#${k}" ${k===state.page?'aria-current="page"':''}><span>${p.i}</span>${p.l}</a>`).join('');
-    $('#nav-desktop').innerHTML = html + `<div class="sep"></div><a href="#parametres" ${state.page==='parametres'?'aria-current="page"':''}><span>⚙️</span>Paramètres</a><div class="foot">Rôle: ${state.role} ${state.role==='revendeur'?`<br>Crédits: ${state.credits}`:''}</div>`;
-    $('#nav-mobile').innerHTML = Object.entries(PAGES).filter(([k,p])=>!p.adminOnly||state.role==='admin').slice(0,5).map(([k,p])=>`<a href="#${k}" ${k===state.page?'aria-current="page"':''}><span>${p.i}</span>${p.l}</a>`).join('');
-  }
-
-  async function router(){
-    const key = location.hash.slice(1) || 'accueil';
-    state.page = PAGES[key] || key==='parametres' ? key : 'accueil';
-    if(PAGES[state.page]?.adminOnly && state.role!=='admin'){ location.hash='accueil'; return; }
-    renderNav(); const v = $('#view'); v.innerHTML='';
-    if(state.page==='parametres') return renderParams(v);
-    if(!pages[state.page]) return v.innerHTML='<p class="empty">Introuvable</p>';
-    try{ await pages[state.page](v); }catch(e){ v.innerHTML=`<p class="empty">Erreur : ${e.message}</p>`; }
-  }
-
-  const pages = {};
-
-  pages.accueil = async (v)=>{
-    v.innerHTML = `<h1>Accueil</h1><p class="sub">Vue d'ensemble</p><div class="grid c2" id="kpis">${['Clients','En ligne','Expirés','Codes actifs'].map(l=>`<div class="card kpi"><div class="label">${l}</div><div class="value"><span class="spin"></span></div></div>`).join('')}</div>`;
-    const [d,c] = await Promise.all([db.from('devices').select('*,codes(expires_at)'), db.from('codes').select('actif,expires_at')]);
-    const now=Date.now(); const n=[d.data?.length||0, (d.data||[]).filter(x=>x.last_seen&&now-new Date(x.last_seen)<300000).length, (d.data||[]).filter(x=>x.codes?.expires_at&&new Date(x.codes.expires_at)<now).length, (c.data||[]).filter(x=>x.actif&&(!x.expires_at||new Date(x.expires_at)>now)).length];
-    $$('#kpis .value').forEach((e,i)=>e.textContent=n[i]);
-  };
-
-  pages.clients = async (v)=>{
-    v.innerHTML = `<h1>Clients</h1><div class="toolbar"><input type="search" id="q" placeholder="Rechercher..."></div><div id="list" class="list"><div class="skel"></div></div>`;
-    const {data} = await db.from('devices').select('*,codes(code,expires_at)').order('created_at',{ascending:false});
-    const draw = (q='')=>{
-      const box=$('#list'); box.innerHTML='';
-      const list = data.filter(x=>`${x.nom}${x.device_id}${x.codes?.code}`.toLowerCase().includes(q));
-      if(!list.length) return box.innerHTML='<p class="empty">Aucun client.</p>';
-      list.forEach(x=>box.append(el('div',{class:'row'},el('div',{class:'main'},el('div',{class:'title'},x.nom||x.device_id),el('div',{class:'meta'},`Code: ${x.codes?.code||'—'} • Exp: ${fmtDate(x.codes?.expires_at)}`)),el('span',{class:`badge ${x.bloque?'danger':'ok'}`},x.bloque?'Bloqué':'Actif'),el('button',{class:'btn sm',onclick:async()=>{if(state.role!=='admin')return toast('Réservé admin','err'); await db.from('devices').update({bloque:!x.bloque}).eq('id',x.id);x.bloque=!x.bloque;draw(q);}},'Bloquer'))));
-    };
-    $('#q').oninput = e => draw(e.target.value.toLowerCase()); draw();
-  };
-
-  pages.codes = async (v)=>{
-    v.innerHTML = `<h1>Codes</h1><p class="sub">Gestion des accès</p>
-      <div class="card" style="margin-bottom:20px"><form id="f"><div class="form-grid c2">
-        <label class="field"><span>Quantité à générer</span><input name="qte" type="number" value="1" min="1" max="100" required></label>
-        <label class="field"><span>Durée (jours)</span><input name="jours" type="number" value="30" required></label>
-        <label class="field"><span>Nom (optionnel)</span><input name="nom"></label>
-        <label class="field"><span>Prix en crédits / code</span><input name="cost" type="number" value="1" min="0" required></label>
-      </div><div class="form-actions"><button class="btn primary">Générer</button><button type="button" class="btn" id="csv">Export CSV</button></div></form></div>
-      <div id="list" class="list"><div class="skel"></div></div>`;
-    
-    let codesData = [];
-    const load = async()=>{
-      let req = db.from('codes').select('*').order('created_at',{ascending:false}).limit(100);
-      if(state.role === 'revendeur') req = req.eq('created_by', state.user.id);
-      const {data} = await req;
-      codesData = data || []; 
-      const box=$('#list'); box.innerHTML='';
-      if(!codesData.length) return box.innerHTML='<p class="empty">Aucun code.</p>';
-      codesData.forEach(x=>box.append(el('div',{class:'row'},el('div',{class:'main'},el('div',{class:'title'},x.code),el('div',{class:'meta'},`${x.nom||'Sans nom'} • ${x.jours}j • ${x.cost||1} crédit(s)`)),el('div',{class:'actions'},el('span',{class:`badge ${x.actif?'ok':'off'}`},x.actif?'Actif':'Inactif'),el('button',{class:'btn sm',onclick:()=>copy(x.code)},'Copier'),el('button',{class:'btn sm',onclick:async()=>{if(state.role!=='admin')return toast('Réservé admin','err'); await db.from('codes').update({actif:!x.actif}).eq('id',x.id);load();}},x.actif?'Désactiver':'Activer')))));
-    };
-    
-    $('#f').onsubmit = async e => {
-      e.preventDefault(); const f = new FormData(e.target); const qte = +f.get('qte'); const cost = +f.get('cost');
-      if(state.role === 'revendeur' && state.credits < (qte * cost)) return toast('Crédits insuffisants !', 'err');
-      
-      const toInsert = [];
-      const abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      for(let i=0;i<qte;i++){ toInsert.push({code:'TCH-'+[...crypto.getRandomValues(new Uint8Array(12))].map(n=>abc[n%32]).join(''), nom:f.get('nom')||null, jours:+f.get('jours'), cost, max_appareils:1, created_by:state.user.id}); }
-      const {error} = await db.from('codes').insert(toInsert);
-      if(error) return toast(error.message, 'err');
-      
-      if(state.role === 'revendeur') {
-        state.credits -= (qte * cost);
-        await db.from('admins').update({credits: state.credits}).eq('user_id', state.user.id);
-        renderNav();
-      }
-      toast(`${qte} code(s) généré(s)`); load();
-    };
-    
-    $('#csv').onclick = ()=>{
-      const csv = "Code,Nom,Jours,Actif\n" + codesData.map(x=>`${x.code},${x.nom||''},${x.jours},${x.actif}`).join("\n");
-      download('codes.csv', csv);
-    };
-    load();
-  };
-
-  const TYPES = {
-    D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'],
-    H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'],
-    S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'],
-    P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'],
-    L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'],
-    U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'],
-    V:['V2Ray / Xray','v2rayJson'],
-    Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'],
-    WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'],
-    RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload']
-  };
-
-  pages.serveurs = async (v)=>{
-    v.innerHTML = `<h1>Serveurs</h1><p class="sub">Configuration VPN</p>
-      <div class="card" style="margin-bottom:20px"><form id="form-srv">
-        <label class="field"><span>Protocole</span><select name="type" id="srv-type"></select></label>
-        <div id="srv-fields" class="form-grid c2"></div>
-        <div class="form-actions"><button class="btn primary" id="srv-submit">Enregistrer</button><button type="button" class="btn" id="srv-cancel" hidden>Annuler</button></div>
-      </form></div>
-      <div id="srv-list" class="list"><div class="skel"></div></div>`;
-    const form = $('#form-srv'), select = $('#srv-type'), fields = $('#srv-fields'), list = $('#srv-list');
-    let editing = null;
-    Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
-    function drawFields(v={}){
-      fields.innerHTML='';
-      ['Name','MyServer','Flag',...TYPES[select.value][1].split(' ')].forEach(k=>{
-        const label = el('label',{class:'field'}), big = /ayload|Json|Headers/.test(k);
-        const i = el(big?'textarea':'input',{name:k,value:v[k]||'',required:k==='Name'});
-        label.innerHTML = `<span>${k==='Name'?'Nom':k==='MyServer'?'Description':k==='Flag'?'Drapeau':k}</span>`;
-        label.append(i); fields.append(label);
-      });
-    }
-    select.onchange = () => drawFields(Object.fromEntries(new FormData(form))); drawFields();
-    async function load(){
-      const {data,error} = await db.from('servers').select('*').order('id');
-      if(error) return list.innerHTML = `<p class="empty">Erreur: ${error.message}</p>`;
-      list.innerHTML = '';
-      if(!data.length) return list.innerHTML = '<p class="empty">Aucun serveur.</p>';
-      data.forEach(x=>list.append(el('div',{class:'row'}, el('div',{class:'main'}, el('div',{class:'title'}, `${x.data.Flag||''} ${x.nom}`), el('div',{class:'meta'}, `${TYPES[x.type]?.[0]||x.type} — ${x.data.MyServer||''}`)), el('div',{class:'actions'}, el('button',{class:'btn sm',onclick:()=>{if(state.role!=='admin')return toast('Réservé admin','err'); editing=x.id; select.value=x.type; drawFields(x.data); $('#srv-submit').textContent='Mettre à jour'; $('#srv-cancel').hidden=false; window.scrollTo(0,0);}},'Modifier'), el('button',{class:'btn sm danger',onclick:async()=>{if(state.role!=='admin')return toast('Réservé admin','err'); if(!await confirmDialog('Supprimer ce serveur ?'))return; await db.from('servers').delete().eq('id',x.id); load(); toast('Supprimé');}},'Suppr.')))));
-    }
-    $('#srv-cancel').onclick = ()=>{ editing=null; form.reset(); drawFields(); $('#srv-submit').textContent='Enregistrer'; $('#srv-cancel').hidden=true; };
-    form.onsubmit = async e => {
-      e.preventDefault(); const btn = $('#srv-submit'); btn.disabled = true;
-      const values = Object.fromEntries(new FormData(form)); const type = values.type; delete values.type;
-      if(type==='V'){ try{ JSON.parse(values.v2rayJson); }catch{ btn.disabled=false; return toast('JSON invalide','err'); } }
-      const row = { nom:values.Name, type, data:values, created_by:state.user.id };
-      const r = await (editing ? db.from('servers').update(row).eq('id',editing) : db.from('servers').insert(row));
-      btn.disabled = false;
-      if(r.error) return toast(r.error.message,'err');
-      editing=null; form.reset(); drawFields(); $('#srv-submit').textContent='Enregistrer'; $('#srv-cancel').hidden=true; toast('Enregistré'); load();
-    };
-    load();
-  };
-
-  pages.generateur = async (v)=>{
-    v.innerHTML = `<h1>Générateur</h1><p class="sub">Fichier final</p>
-      <div class="card" style="margin-bottom:20px"><div class="form-grid c2">
-        <label class="field"><span>Version</span><input id="gen-ver" value="1.0"></label>
-        <label class="field"><span>Notes</span><input id="gen-notes" value="Mise à jour"></label>
-      </div><div class="form-actions">
-        <button class="btn primary" id="gen-btn">Générer</button>
-        <button class="btn" id="gen-copy" disabled>Copier</button>
-        <button class="btn" id="gen-dl" disabled>Télécharger</button>
-      </div></div><textarea id="gen-out" rows="15" readonly placeholder="Résultat..."></textarea>`;
-    const out = $('#gen-out'), btn = $('#gen-btn'), btnCopy = $('#gen-copy'), btnDl = $('#gen-dl');
-    const REQ = 'ServerIP ProxyIP ProxyPort ServerUser ServerPass ServerPort SSLPort Payload SNI SlowChave NameServer SlowDns udpserver udpauth udpobfs udpbuffer udpdown udpup v2rayJson hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload rtHost rtPort rtPayload'.split(' ');
-    btn.onclick = async () => {
-      btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
-      const {data,error} = await db.from('servers').select('*').order('id');
-      btn.disabled=false; btn.textContent='Générer';
-      if(error) return toast(error.message,'err');
-      if(!data.length) return toast('Ajoutez d’abord un serveur.','err');
-      const Servers = data.map(x=>{ const o={Name:'',MyServer:'',Flag:''}; REQ.forEach(k=>o[k]=''); Object.entries(x.data).forEach(([k,v])=>{if(v!=='')o[k]=v;}); ['S','P','H','D','L','V','U','Y','WS','RT'].forEach(t=>o['ZacDevz'+t]=(x.type===t)); return o; });
-      out.value = JSON.stringify({Version:$('#gen-ver').value, ReleaseNotes:$('#gen-notes').value, Servers}, null, 2);
-      btnCopy.disabled=false; btnDl.disabled=false; toast('Généré');
-    };
-    btnCopy.onclick = () => copy(out.value);
-    btnDl.onclick = () => { const u=URL.createObjectURL(new Blob([out.value]));const a=el('a',{href:u,download:'config.json'});document.body.append(a);a.click();a.remove(); };
-  };
-
-  pages.admins = async (v)=>{
-    v.innerHTML = `<h1>Staff & Revendeurs</h1><p class="sub">Gérer les accès et les crédits</p>
-      <div class="card" style="margin-bottom:20px"><form id="f">
-        <label class="field"><span>User ID (UUID Supabase)</span><input name="uid" required></label>
-        <label class="field"><span>Rôle</span><select name="role"><option value="revendeur">Revendeur</option><option value="admin">Admin</option></select></label>
-        <label class="field"><span>Crédits initiaux</span><input name="credits" type="number" value="0" min="0"></label>
-        <div class="form-actions"><button class="btn primary">Ajouter</button></div>
-      </form></div>
-      <div id="list" class="list"></div>`;
-    const load = async()=>{
-      const {data} = await db.from('admins').select('*'); const box=$('#list'); box.innerHTML='';
-      data.forEach(x=>{
-        const creditInput = el('input',{type:'number',value:x.credits||0,style:'width:80px;padding:4px;border-radius:6px;border:1px solid var(--line);margin-right:8px'});
-        const updateBtn = el('button',{class:'btn sm',text:'OK',onclick:async()=>{
-          await db.from('admins').update({credits: +creditInput.value}).eq('user_id',x.user_id);
-          toast('Crédits mis à jour'); load();
-        }});
-        box.append(el('div',{class:'row'},
-          el('div',{class:'main'},el('div',{class:'title'},x.user_id),el('div',{class:'meta'},`Rôle: ${x.role}`)),
-          el('div',{class:'actions'}, el('span',{class:'badge warn'},`${x.credits||0} crédits`), creditInput, updateBtn, el('button',{class:'btn sm danger',onclick:async()=>{if(x.user_id===state.user.id)return toast('Impossible sur soi-même.','err'); if(await confirmDialog('Supprimer cet accès ?')){await db.from('admins').delete().eq('user_id',x.user_id);load();}}},'Suppr.'))
-        ));
-      });
-    };
-    $('#f').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); const r = await db.from('admins').insert({user_id:f.get('uid'), role:f.get('role'), credits:+f.get('credits')}); if(r.error)return toast(r.error.message,'err'); e.target.reset(); load(); toast('Ajouté'); };
-    load();
-  };
-
-  function renderParams(v){
-    v.innerHTML = `<h1>Paramètres</h1><div class="card"><p>Connecté : <strong>${state.user.email}</strong> (${state.role})</p><button class="btn danger" onclick="db.auth.signOut().then(()=>location.reload())">Déconnexion</button></div>`;
-  }
-
-  async function init(){
-    const {data:{session}} = await db.auth.getSession();
-    if(!session) { $('#loading-screen').hidden=true; $('#login-wrap').hidden=false; return; }
-    const {data, error} = await db.from('admins').select('role, credits').eq('user_id',session.user.id).maybeSingle();
-    if(!data) { await db.auth.signOut(); $('#loading-screen').hidden=true; $('#login-wrap').hidden=false; return; }
-    state.user=session.user; state.role=data.role; state.credits=data.credits||0;
-    $('#status').textContent = `${state.role} — ${session.user.email}`; $('#live-dot').classList.remove('off');
-    $('#loading-screen').hidden=true; $('#app').hidden=false;
-    if(!location.hash) location.hash='accueil'; router();
-  }
-
-  window.addEventListener('hashchange', router);
-  $('#login').onsubmit = async e => { e.preventDefault(); const {error} = await db.auth.signInWithPassword({email:$('#email').value,password:$('#password').value}); if(error)$('#login-msg').textContent=error.message; else location.reload(); };
-  init();
+// Fonction Toast
+function showToast(msg, type='ok') {
+  const t = document.createElement('div');
+  t.className = `toast ${type === 'err' ? 'error' : ''}`;
+  t.textContent = msg;
+  $('#toast-container').append(t);
+  setTimeout(() => t.remove(), 3000);
 }
+
+// Gestion du menu mobile
+$('#open-sidebar').onclick = () => $('#sidebar').classList.add('open');
+$('#close-sidebar').onclick = () => $('#sidebar').classList.remove('open');
+
+// --- PAGE: DASHBOARD ---
+async function renderDashboard() {
+  $('#page-content').innerHTML = `
+    <div class="page-header">
+      <h1>Tableau de bord</h1>
+      <p>Vue d'ensemble de votre réseau</p>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-icon blue">👥</div>
+        <div class="kpi-value" id="kpi-total">...</div>
+        <div class="kpi-label">Total appareils</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon green">🛡️</div>
+        <div class="kpi-value" id="kpi-active">...</div>
+        <div class="kpi-label">Actifs</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-icon red">🚫</div>
+        <div class="kpi-value" id="kpi-expired">...</div>
+        <div class="kpi-label">Expirés</div>
+      </div>
+    </div>
+  `;
+  
+  const { data: devices } = await db.from('devices').select('*, codes(expires_at)');
+  if(devices) {
+    const now = Date.now();
+    const total = devices.length;
+    const active = devices.filter(d => !d.bloque && (!d.codes?.expires_at || new Date(d.codes.expires_at) > now)).length;
+    const expired = devices.filter(d => d.codes?.expires_at && new Date(d.codes.expires_at) < now).length;
+    
+    $('#kpi-total').textContent = total;
+    $('#kpi-active').textContent = active;
+    $('#kpi-expired').textContent = expired;
+  }
+}
+
+// --- PAGE: APPAREILS (comme la capture 3) ---
+async function renderDevices() {
+  $('#page-content').innerHTML = `
+    <div class="page-header flex-between">
+      <div>
+        <h1>Appareils</h1>
+        <p>Validité et codes d'activation</p>
+      </div>
+      <button class="btn btn-primary" onclick="showToast('Fonction bientôt disponible')">Générer un jeton</button>
+    </div>
+    <div class="input-group" style="margin-bottom:20px;">
+      <input type="search" placeholder="Rechercher un appareil, token, libellé..." id="search-device">
+    </div>
+    <div id="devices-list"></div>
+  `;
+  
+  const { data: devices } = await db.from('devices').select('*, codes(code, expires_at)').order('created_at', {ascending: false});
+  
+  const drawList = (filter='') => {
+    const list = $('#devices-list');
+    list.innerHTML = '';
+    const filtered = devices.filter(d => `${d.nom} ${d.device_id} ${d.codes?.code}`.toLowerCase().includes(filter.toLowerCase()));
+    
+    if(filtered.length === 0) {
+      list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:40px;">Aucun appareil trouvé.</p>';
+      return;
+    }
+    
+    filtered.forEach(d => {
+      const isExpired = d.codes?.expires_at && new Date(d.codes.expires_at) < Date.now();
+      const statusBadge = d.bloque ? '<span class="badge badge-danger">Bloqué</span>' : 
+                         isExpired ? '<span class="badge badge-warning">Expiré</span>' : 
+                         '<span class="badge badge-success">Actif</span>';
+      
+      list.innerHTML += `
+        <div class="list-item">
+          <div class="item-info">
+            <p>${d.nom || 'Sans nom'}</p>
+            <small>ID: ${d.device_id} • Code: ${d.codes?.code || 'Aucun'}</small>
+            <div style="margin-top:6px;">${statusBadge}</div>
+          </div>
+          <div class="item-actions">
+            <button class="btn btn-sm btn-danger" onclick="toggleBlock('${d.id}', ${d.bloque})">
+              ${d.bloque ? 'Débloquer' : 'Bloquer'}
+            </button>
+          </div>
+        </div>
+      `;
+    });
+  };
+  
+  drawList();
+  $('#search-device').oninput = (e) => drawList(e.target.value);
+}
+
+window.toggleBlock = async (id, currentStatus) => {
+  const { error } = await db.from('devices').update({ bloque: !currentStatus }).eq('id', id);
+  if (error) return showToast('Erreur lors de la modification', 'err');
+  showToast('Statut mis à jour !');
+  renderDevices();
+};
+
+// --- PAGE: REVENDEURS (comme la capture 4) ---
+async function renderResellers() {
+  $('#page-content').innerHTML = `
+    <div class="page-header">
+      <h1>Gestion des comptes</h1>
+      <p>Un seul endroit pour les comptes de connexion et les agréments revendeurs.</p>
+    </div>
+    <div style="margin-bottom: 24px;">
+      <button class="btn btn-primary" onclick="showToast('Création de compte bientôt')">+ Créer un compte</button>
+    </div>
+    
+    <!-- Onglets -->
+    <div style="display:flex; gap:10px; margin-bottom:20px; flex-wrap:wrap;">
+      <button class="btn btn-primary btn-sm">Comptes de connexion</button>
+      <button class="btn btn-sm" style="background:var(--bg-card); color:var(--text-muted);">Revendeurs</button>
+      <button class="btn btn-sm" style="background:var(--bg-card); color:var(--text-muted);">Habilitations</button>
+    </div>
+
+    <div class="input-group">
+      <input type="search" placeholder="Rechercher par nom, email, rôle...">
+    </div>
+    <div class="card" style="text-align:center; color:var(--text-muted); padding:40px;">
+      <p>0 sélectionnés sur 20 enregistrements</p>
+      <p style="font-size:12px; margin-top:10px;">Les comptes s'afficheront ici</p>
+    </div>
+  `;
+}
+
+// --- PAGE: CONFIGURATIONS VPN ---
+async function renderConfigs() {
+  $('#page-content').innerHTML = `
+    <div class="page-header">
+      <h1>Configurations VPN</h1>
+      <p>Gérez vos serveurs et protocoles</p>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <h3>Serveurs</h3>
+        <button class="btn btn-primary btn-sm">+ Ajouter</button>
+      </div>
+      <div id="server-list"><p style="color:var(--text-muted);">Chargement...</p></div>
+    </div>
+  `;
+  const { data: servers } = await db.from('servers').select('*');
+  const list = $('#server-list');
+  if (servers && servers.length > 0) {
+    list.innerHTML = servers.map(s => `
+      <div class="list-item">
+        <div class="item-info">
+          <p>${s.nom}</p>
+          <small>Type: ${s.type.toUpperCase()}</small>
+        </div>
+      </div>
+    `).join('');
+  } else {
+    list.innerHTML = '<p style="color:var(--text-muted);">Aucun serveur configuré.</p>';
+  }
+}
+
+// --- PAGE: ADMIN ---
+async function renderAdmin() {
+  $('#page-content').innerHTML = `
+    <div class="page-header">
+      <h1>Administration</h1>
+      <p>Gérez les accès au panel</p>
+    </div>
+    <div class="card">
+      <h3>Staff & Revendeurs</h3>
+      <p style="color:var(--text-muted); font-size:14px; margin-top:10px;">Fonctionnalité en cours d'intégration.</p>
+    </div>
+  `;
+}
+
+// --- ROUTEUR ---
+const routes = {
+  dashboard: { label: 'Tableau de bord', icon: '📊', render: renderDashboard },
+  devices: { label: 'Appareils', icon: '📱', render: renderDevices },
+  configs: { label: 'Configurations VPN', icon: '⚙️', render: renderConfigs },
+  resellers: { label: 'Gestion Clients', icon: '👥', render: renderResellers },
+  admin: { label: 'Administration', icon: '🛡️', render: renderAdmin, adminOnly: true }
+};
+
+function navigate(page) {
+  if (!routes[page]) return;
+  if (routes[page].adminOnly && state.role !== 'admin') return showToast('Accès refusé', 'err');
+  state.currentPage = page;
+  
+  // Mettre à jour la sidebar
+  $('#nav-links').innerHTML = Object.entries(routes)
+    .filter(([k, r]) => !r.adminOnly || state.role === 'admin')
+    .map(([k, r]) => `
+      <a href="#" class="${k === page ? 'active' : ''}" onclick="event.preventDefault(); navigate('${k}')">
+        <span>${r.icon}</span> ${r.label}
+      </a>
+    `).join('');
+    
+  // Fermer la sidebar sur mobile
+  $('#sidebar').classList.remove('open');
+  
+  // Afficher la page
+  routes[page].render();
+}
+
+// --- INITIALISATION ---
+async function init() {
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) return; // Reste sur l'écran de login
+  
+  const { data: adminData } = await db.from('admins').select('role, credits').eq('user_id', session.user.id).maybeSingle();
+  if (!adminData) {
+    await db.auth.signOut();
+    return;
+  }
+  
+  state.user = session.user;
+  state.role = adminData.role;
+  state.credits = adminData.credits || 0;
+  
+  // Mettre à jour le profil
+  $('#user-email').textContent = session.user.email;
+  $('#user-role').textContent = state.role === 'admin' ? 'Admin' : 'Revendeur';
+  $('#user-avatar').textContent = session.user.email.charAt(0).toUpperCase();
+  
+  // Cacher le login, afficher l'app
+  $('#login-screen').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  
+  // Lancer la première page
+  navigate('dashboard');
+}
+
+// --- LOGIN ---
+$('#login-form').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = $('#login-btn');
+  btn.disabled = true;
+  btn.textContent = 'Connexion...';
+  
+  const { error } = await db.auth.signInWithPassword({
+    email: $('#login-email').value,
+    password: $('#login-password').value
+  });
+  
+  btn.disabled = false;
+  btn.textContent = 'Se connecter';
+  
+  if (error) {
+    $('#login-error').textContent = error.message;
+  } else {
+    $('#login-error').textContent = '';
+    init();
+  }
+};
+
+// Lancer l'init au chargement
+init();
 </script>
 </body>
 </html>
