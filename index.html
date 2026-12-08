@@ -4,58 +4,60 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08745c">
-<title>Tchiroma VPN — Admin Dashboard</title>
+<title>Tchiroma VPN — Panel</title>
 <style>
-:root{--bg:#f6f8f7;--bg-2:#eef3f1;--card:#fff;--ink:#0c1c18;--soft:#587069;--line:#e1e8e5;--go:#0a8f70;--go-ink:#fff;--danger:#d64545;--radius:16px;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);--tr:.18s ease;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0a1613;--bg-2:#0f1f1b;--card:#13241f;--ink:#e8f2ee;--soft:#8fa8a0;--line:#1e332d;--go:#3dd3ae;--go-ink:#03120e;--danger:#ef6b6b;color-scheme:dark}}
-*{box-sizing:border-box}html,body{height:100%}body{margin:0;font:15px/1.55 ui-sans-serif,system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+:root{--bg:#f6f8f7;--bg-2:#eef3f1;--card:#fff;--ink:#0c1c18;--soft:#587069;--line:#e1e8e5;--go:#0a8f70;--go-ink:#fff;--danger:#d64545;--warn:#c98a00;--radius:16px;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);--tr:.18s ease;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0a1613;--bg-2:#0f1f1b;--card:#13241f;--ink:#e8f2ee;--soft:#8fa8a0;--line:#1e332d;--go:#3dd3ae;--go-ink:#03120e;--danger:#ef6b6b;--warn:#e0a93a;color-scheme:dark}}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
 a{color:var(--go);text-decoration:none}button{font:inherit}input,select,textarea{font:inherit}
-header.app-bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;background:color-mix(in oklab,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
-.brand strong{font-size:1.05rem}.brand small{display:block;font-size:.75rem;color:var(--soft)}
+header.app-bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;background:color-mix(in oklab,var(--bg) 88%,transparent);backdrop-filter:saturate(140%) blur(12px);border-bottom:1px solid var(--line)}
+.brand{display:flex;flex-direction:column;line-height:1.15}.brand strong{font-size:1.05rem;letter-spacing:.2px}.brand small{font-size:.75rem;color:var(--soft)}
 .dot{width:8px;height:8px;border-radius:99px;background:var(--go);display:inline-block;margin-right:6px}.dot.off{background:var(--danger)}
 nav.sidebar{position:fixed;inset:0 auto 0 0;width:220px;padding:calc(18px + env(safe-area-inset-top)) 12px 18px;background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;z-index:20}
-nav.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--soft);font-weight:600;font-size:.92rem}
+nav.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--soft);font-weight:600;font-size:.92rem;transition:var(--tr)}
 nav.sidebar a[aria-current]{background:color-mix(in oklab,var(--go) 14%,transparent);color:var(--go)}
-nav.sidebar .sep{flex:1}nav.sidebar .foot{padding:8px;font-size:.72rem;color:var(--soft)}
+nav.sidebar .sep{flex:1}nav.sidebar .foot{padding:8px 6px;font-size:.72rem;color:var(--soft)}
 main{padding:22px;max-width:1000px;margin:0 auto;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
 @media(min-width:860px){body{padding-left:220px}header.app-bar{position:static}main{padding-bottom:40px}}
-h1{font-size:1.55rem;margin:0 0 4px}.sub{color:var(--soft);margin:0 0 18px;font-size:.92rem}h2{font-size:1.05rem;margin:26px 0 10px}
+h1{font-size:1.55rem;margin:0 0 4px;letter-spacing:-.01em}.sub{color:var(--soft);margin:0 0 18px;font-size:.92rem}h2{font-size:1.05rem;margin:26px 0 10px}
 .grid{display:grid;gap:14px}@media(min-width:640px){.grid.c2{grid-template-columns:1fr 1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
-.kpi .label{color:var(--soft);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}.kpi .value{font-size:2rem;font-weight:800;margin-top:4px}
+.kpi .label{color:var(--soft);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}.kpi .value{font-size:2rem;font-weight:800;letter-spacing:-.02em;margin-top:4px}
 .list{display:flex;flex-direction:column;gap:10px}
-.row{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.row{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;transition:var(--tr)}
 .row .main{flex:1;min-width:0}.row .title{font-weight:700}.row .meta{font-size:.82rem;color:var(--soft);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
 .row .actions{display:flex;gap:6px;flex-wrap:wrap}
-.badge{padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:700}.badge.ok{background:color-mix(in oklab,var(--go) 18%,transparent);color:var(--go)}.badge.danger{background:color-mix(in oklab,var(--danger) 16%,transparent);color:var(--danger)}.badge.off{background:var(--bg-2);color:var(--soft)}.badge.warn{background:#fff3cd;color:#856404}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer;transition:var(--tr);text-decoration:none}
-.btn:disabled{opacity:.5}.btn.primary{background:var(--go);color:var(--go-ink);border-color:transparent}.btn.danger{color:var(--danger);border-color:var(--danger)}.btn.sm{padding:6px 10px;font-size:.82rem}.btn.block{width:100%}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:700;letter-spacing:.02em}
+.badge.ok{background:color-mix(in oklab,var(--go) 18%,transparent);color:var(--go)}.badge.off{background:color-mix(in oklab,var(--soft) 16%,transparent);color:var(--soft)}
+.badge.danger{background:color-mix(in oklab,var(--danger) 16%,transparent);color:var(--danger)}.badge.warn{background:color-mix(in oklab,var(--warn) 18%,transparent);color:var(--warn)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer;transition:var(--tr);user-select:none;text-decoration:none}
+.btn:hover{transform:translateY(-1px);border-color:color-mix(in oklab,var(--go) 40%,var(--line))}.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn.primary{background:var(--go);color:var(--go-ink);border-color:transparent}.btn.danger{color:var(--danger);border-color:color-mix(in oklab,var(--danger) 40%,var(--line))}
+.btn.sm{padding:6px 10px;font-size:.82rem;border-radius:8px}.btn.block{width:100%}
 label.field{display:block;margin:10px 0}label.field>span{display:block;font-size:.82rem;font-weight:600;color:var(--soft);margin-bottom:6px}
-input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg-2);color:var(--ink);outline:none}
-input:focus,select:focus,textarea:focus{border-color:var(--go);background:var(--card)}
-textarea{resize:vertical;min-height:90px;font-family:monospace;font-size:.85rem}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg-2);color:var(--ink);transition:var(--tr);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--go);background:var(--card);box-shadow:0 0 0 3px color-mix(in oklab,var(--go) 22%,transparent)}
+textarea{resize:vertical;min-height:90px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem}
 .form-grid{display:grid;gap:0 14px}@media(min-width:640px){.form-grid.c2{grid-template-columns:1fr 1fr}}
 .form-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}.toolbar input[type=search]{flex:1;min-width:180px}
 .empty{text-align:center;padding:40px 20px;color:var(--soft)}.skel{height:14px;border-radius:8px;background:var(--bg-2);animation:sk 1.2s infinite}@keyframes sk{to{opacity:.5}}
 .spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:99px;display:inline-block;animation:sp .7s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 #toasts{position:fixed;bottom:20px;right:20px;z-index:60;display:flex;flex-direction:column;gap:8px}
-.toast{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:12px 14px;border-radius:12px;box-shadow:var(--shadow);font-size:.9rem}
-.toast.ok{border-left:4px solid var(--go)}.toast.err{border-left:4px solid var(--danger)}
-#login-wrap{min-height:100dvh;display:grid;place-items:center;padding:24px}
-#login{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--shadow)}
-nav.mobile{display:none}
-@media(max-width:859px){nav.sidebar{display:none}nav.mobile{display:flex;position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);z-index:30;padding-bottom:env(safe-area-inset-bottom)}nav.mobile a{flex:1;text-align:center;padding:10px 4px;color:var(--soft);font-size:.68rem;font-weight:600;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px}nav.mobile a[aria-current]{color:var(--go)}}
+.toast{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:12px 14px;border-radius:12px;box-shadow:var(--shadow);font-size:.9rem;animation:tin .2s ease both}
+.toast.ok{border-left:4px solid var(--go)}.toast.err{border-left:4px solid var(--danger)}@keyframes tin{from{transform:translateY(8px);opacity:0}to{transform:translateY(0);opacity:1}}
+#login-wrap{min-height:100dvh;display:grid;place-items:center;padding:24px}#login{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:var(--shadow)}#login h1{font-size:1.3rem;margin-bottom:4px}
+nav.mobile{display:none}@media(max-width:859px){nav.sidebar{display:none}nav.mobile{display:flex;position:fixed;inset:auto 0 0 0;background:var(--card);border-top:1px solid var(--line);z-index:30;padding-bottom:env(safe-area-inset-bottom)}nav.mobile a{flex:1;text-align:center;padding:10px 4px;color:var(--soft);font-size:.68rem;font-weight:600;text-decoration:none;display:flex;flex-direction:column;align-items:center;gap:2px}nav.mobile a[aria-current]{color:var(--go)}}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 
-<div id="loading-screen" style="display:flex;justify-content:center;align-items:center;height:100dvh;flex-direction:column;color:var(--go);font-weight:bold;"><div class="spin" style="width:30px;height:30px;border-width:3px;"></div></div>
+<div id="loading-screen" style="display:flex;justify-content:center;align-items:center;height:100dvh;flex-direction:column;gap:10px;color:var(--go);font-weight:bold;"><div class="spin" style="width:30px;height:30px;border-width:3px;"></div><div>Chargement...</div></div>
 
 <div id="login-wrap" hidden>
   <form id="login">
-    <h1>Tchiroma VPN</h1><p class="sub">Espace sécurisé.</p>
+    <h1>Tchiroma VPN</h1><p class="sub">Espace réservé — admin & revendeur.</p>
     <label class="field"><span>E-mail</span><input id="email" type="email" required></label>
     <label class="field"><span>Mot de passe</span><input id="password" type="password" required></label>
     <button class="btn primary block" id="login-btn">Connexion</button>
@@ -91,14 +93,7 @@ if (!window.supabase) {
     document.body.append(d); d.showModal(); d.addEventListener('close',()=>d.remove());
   });
 
-  const PAGES = { 
-    accueil:{l:'Accueil',i:'🏠'}, 
-    clients:{l:'Clients',i:'👥'}, 
-    codes:{l:'Codes',i:'🎟️'}, 
-    serveurs:{l:'Serveurs',i:'🌐'}, 
-    generateur:{l:'Générateur',i:'⚙️'}, 
-    admins:{l:'Staff',i:'🛡️', adminOnly:true} 
-  };
+  const PAGES = { accueil:{l:'Accueil',i:'🏠'}, clients:{l:'Clients',i:'👥'}, codes:{l:'Codes',i:'🎟️'}, serveurs:{l:'Serveurs',i:'🌐'}, generateur:{l:'Générateur',i:'⚙️'}, admins:{l:'Staff',i:'🛡️', adminOnly:true} };
 
   function renderNav(){
     const html = Object.entries(PAGES).filter(([k,p])=>!p.adminOnly||state.role==='admin').map(([k,p])=>`<a href="#${k}" ${k===state.page?'aria-current="page"':''}><span>${p.i}</span>${p.l}</a>`).join('');
