@@ -66,7 +66,7 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 .item-info p { font-weight: 600; font-size: 14px; }
 .item-info small { color: var(--text-muted); font-size: 12px; display: block; margin-top: 4px; }
 .item-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-block; }
+.badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-block; margin-right: 4px; }
 .badge-success { background: rgba(16, 185, 129, 0.1); color: var(--success); }
 .badge-danger { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
 .badge-warning { background: rgba(245, 158, 11, 0.1); color: #f59e0b; }
@@ -87,6 +87,12 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 .modal-header h3 { font-size: 18px; }
 .modal-close { font-size: 20px; color: var(--text-muted); cursor: pointer; }
 .code-box { background: var(--bg); border: 1px dashed var(--border); padding: 12px; border-radius: 8px; font-family: monospace; font-size: 12px; color: var(--success); word-break: break-all; margin-top: 10px; }
+
+/* Custom Checkbox pour les serveurs */
+.checkbox-list { display: flex; flex-direction: column; gap: 8px; background: var(--bg); border: 1px solid var(--border); padding: 10px; border-radius: 8px; max-height: 150px; overflow-y: auto; }
+.checkbox-item { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 6px; cursor: pointer; }
+.checkbox-item:hover { background: var(--bg-hover); }
+.checkbox-item input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
 </style>
 </head>
 <body>
@@ -228,15 +234,15 @@ async function renderClients() {
     <div class="card">
       <div class="card-header"><h3>Nouveau client / Vente de code</h3></div>
       <form id="code-form">
-        <div class="grid-3">
+        <div class="grid-2">
           <div class="input-group"><label>Nom du client (optionnel)</label><input id="code-nom" placeholder="Ex: Lamin"></div>
-          <div class="input-group">
-            <label>Serveur VPN</label>
-            <select id="code-server" required>
-              <option value="">Sélectionnez un serveur...</option>
-            </select>
-          </div>
           <div class="input-group"><label>Durée (jours)</label><input type="number" id="code-jours" value="30" required></div>
+        </div>
+        <div class="input-group">
+          <label>Configurations VPN (Serveurs)</label>
+          <div id="code-servers-list" class="checkbox-list"></div>
+        </div>
+        <div class="grid-3">
           <div class="input-group"><label>Quota (Go) (vide = illimité)</label><input type="number" id="code-quota" placeholder="Illimité"></div>
           <div class="input-group"><label>Appareils max</label><input type="number" id="code-max" value="1" required></div>
           <div class="input-group"><label>Coût en crédits</label><input type="number" id="code-cost" value="1" min="0" required></div>
@@ -248,29 +254,42 @@ async function renderClients() {
     <div class="card"><div class="card-header"><h3>Liste des clients & codes</h3></div><div id="codes-list"></div></div>`;
 
   const { data: servers } = await db.from('servers').select('id, nom, type, data');
-  const serverSelect = $('#code-server');
+  const serversListBox = $('#code-servers-list');
   if(servers) {
-    servers.forEach(s => serverSelect.add(new Option(`${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})`, s.id)));
+    servers.forEach(s => {
+      serversListBox.innerHTML += `
+        <label class="checkbox-item">
+          <input type="checkbox" name="srv" value="${s.id}">
+          <span>${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})</span>
+        </label>`;
+    });
+  } else {
+    serversListBox.innerHTML = '<p style="color:var(--text-muted); padding:10px;">Aucun serveur configuré.</p>';
   }
 
   let codesData = [];
   const load = async () => {
-    let req = db.from('codes').select('*, servers(nom, type)').order('created_at', {ascending: false}).limit(100);
+    let req = db.from('codes').select('*').order('created_at', {ascending: false}).limit(100);
     if (state.role === 'revendeur') req = req.eq('created_by', state.user.id);
     const { data } = await req;
     codesData = data || [];
     const list = $('#codes-list');
     if (codesData.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun code généré.</p>';
     
-    list.innerHTML = codesData.map(c => `
+    list.innerHTML = codesData.map(c => {
+      // Gestion des serveurs multiples
+      const srvIds = c.server_ids || (c.server_id ? [c.server_id] : []);
+      const srvNames = srvIds.map(id => servers.find(s => s.id === id)?.nom).filter(Boolean);
+      
+      return `
       <div class="list-item">
         <div class="item-info">
           <p>${c.code}</p>
           <small>Client: ${c.nom || 'Anonyme'} • ${c.jours}j</small>
           <div style="margin-top:6px;">
             <span class="badge ${c.actif ? 'badge-success' : 'badge-danger'}">${c.actif ? 'Actif' : 'Inactif'}</span>
-            ${c.is_used ? `<span class="badge badge-danger">Utilisé (${c.device_activated_id})</span>` : '<span class="badge badge-warning">Non utilisé</span>'}
-            <span class="badge badge-blue">${c.servers?.nom || 'Serveur'}</span>
+            ${c.is_used ? `<span class="badge badge-danger">Utilisé</span>` : '<span class="badge badge-warning">Non utilisé</span>'}
+            <span class="badge badge-blue">${srvNames.length > 0 ? srvNames.join(', ') : 'Aucun serveur'}</span>
           </div>
         </div>
         <div class="item-actions">
@@ -279,14 +298,19 @@ async function renderClients() {
           <button class="btn btn-sm" style="background:var(--bg-hover);" onclick="copyCode('${c.code}')">Copier</button>
           <button class="btn btn-sm btn-danger" onclick="toggleCode('${c.id}', ${c.actif})">${c.actif ? 'Désactiver' : 'Activer'}</button>
         </div>
-      </div>`).join('');
+      </div>`;
+    }).join('');
   };
   
   $('#code-form').onsubmit = async (e) => {
     e.preventDefault(); const btn = $('#code-btn'); btn.disabled = true;
     const cost = +$('#code-cost').value;
     if (state.role === 'revendeur' && state.credits < cost) { btn.disabled = false; return showToast('Crédits insuffisants !', 'err'); }
-    const serverId = +$('#code-server').value;
+    
+    // Récupérer les serveurs cochés
+    const checkedServers = Array.from(document.querySelectorAll('input[name="srv"]:checked')).map(cb => +cb.value);
+    if(checkedServers.length === 0) { btn.disabled = false; return showToast('Sélectionnez au moins un serveur', 'err'); }
+
     const jours = +$('#code-jours').value;
     const quota = $('#code-quota').value ? +$('#code-quota').value : null;
     const max = +$('#code-max').value;
@@ -295,7 +319,14 @@ async function renderClients() {
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const codeStr = 'TCH-' + [...crypto.getRandomValues(new Uint8Array(12))].map(n => abc[n%32]).join('');
 
-    const row = { code: codeStr, nom: $('#code-nom').value || null, jours, quota_go: quota, max_appareils: max, server_id: serverId, expires_at: expiresAt.toISOString(), token, cost, created_by: state.user.id };
+    // On enregistre la liste des serveurs dans server_ids (jsonb)
+    const row = { 
+      code: codeStr, nom: $('#code-nom').value || null, jours, quota_go: quota, max_appareils: max, 
+      server_id: checkedServers[0], // On garde le premier pour compatibilité
+      server_ids: checkedServers,   // La liste complète
+      expires_at: expiresAt.toISOString(), token, cost, created_by: state.user.id 
+    };
+    
     const { error } = await db.from('codes').insert(row);
     btn.disabled = false; if (error) return showToast(error.message, 'err');
     if (state.role === 'revendeur') { state.credits -= cost; await db.from('admins').update({ credits: state.credits }).eq('user_id', state.user.id); }
@@ -311,6 +342,9 @@ window.openEditClient = async (codeId) => {
   const { data: code } = await db.from('codes').select('*').eq('id', codeId).single();
   const { data: servers } = await db.from('servers').select('id, nom, type, data');
   
+  // Récupérer les serveurs actuels
+  const currentServerIds = code.server_ids || (code.server_id ? [code.server_id] : []);
+
   document.getElementById('modal-container').innerHTML = `
     <div class="modal-overlay" id="edit-modal">
       <div class="modal-content">
@@ -319,13 +353,22 @@ window.openEditClient = async (codeId) => {
           <input type="hidden" id="edit-id" value="${code.id}">
           <div class="grid-2">
             <div class="input-group"><label>Nom du client</label><input id="edit-nom" value="${code.nom || ''}"></div>
-            <div class="input-group">
-              <label>Serveur VPN</label>
-              <select id="edit-server">
-                ${servers.map(s => `<option value="${s.id}" ${s.id === code.server_id ? 'selected' : ''}>${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})</option>`).join('')}
-              </select>
-            </div>
             <div class="input-group"><label>Durée totale (jours)</label><input type="number" id="edit-jours" value="${code.jours}" required></div>
+          </div>
+          
+          <div class="input-group">
+            <label>Configurations VPN (Serveurs)</label>
+            <div class="checkbox-list">
+              ${servers.map(s => `
+                <label class="checkbox-item">
+                  <input type="checkbox" name="edit-srv" value="${s.id}" ${currentServerIds.includes(s.id) ? 'checked' : ''}>
+                  <span>${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})</span>
+                </label>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="grid-2">
             <div class="input-group"><label>Quota (Go)</label><input type="number" id="edit-quota" value="${code.quota_go || ''}" placeholder="Illimité"></div>
             <div class="input-group"><label>Appareils max</label><input type="number" id="edit-max" value="${code.max_appareils}" required></div>
             <div class="input-group"><label>Date d'expiration</label><input type="date" id="edit-expires" value="${code.expires_at ? code.expires_at.split('T')[0] : ''}" required></div>
@@ -338,12 +381,16 @@ window.openEditClient = async (codeId) => {
   document.getElementById('edit-form').onsubmit = async (e) => {
     e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Enregistrement...';
     
+    const checkedServers = Array.from(document.querySelectorAll('input[name="edit-srv"]:checked')).map(cb => +cb.value);
+    if(checkedServers.length === 0) { btn.disabled = false; btn.textContent = 'Enregistrer les modifications'; return showToast('Sélectionnez au moins un serveur', 'err'); }
+
     const newExpires = new Date(document.getElementById('edit-expires').value).toISOString();
     
     const { error } = await db.from('codes').update({
       nom: document.getElementById('edit-nom').value || null,
-      server_id: +document.getElementById('edit-server').value,
       jours: +document.getElementById('edit-jours').value,
+      server_id: checkedServers[0], 
+      server_ids: checkedServers,
       quota_go: document.getElementById('edit-quota').value ? +document.getElementById('edit-quota').value : null,
       max_appareils: +document.getElementById('edit-max').value,
       expires_at: newExpires
