@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#08745c">
-<title>Tchiroma VPN — Dashboard</title>
+<title>Tchiroma VPN — Admin Dashboard</title>
 <style>
 :root{--bg:#f6f8f7;--bg-2:#eef3f1;--card:#fff;--ink:#0c1c18;--soft:#587069;--line:#e1e8e5;--go:#0a8f70;--go-ink:#fff;--danger:#d64545;--radius:16px;--shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);--tr:.18s ease;color-scheme:light}
 @media(prefers-color-scheme:dark){:root{--bg:#0a1613;--bg-2:#0f1f1b;--card:#13241f;--ink:#e8f2ee;--soft:#8fa8a0;--line:#1e332d;--go:#3dd3ae;--go-ink:#03120e;--danger:#ef6b6b;color-scheme:dark}}
@@ -33,6 +33,7 @@ h1{font-size:1.55rem;margin:0 0 4px}.sub{color:var(--soft);margin:0 0 18px;font-
 label.field{display:block;margin:10px 0}label.field>span{display:block;font-size:.82rem;font-weight:600;color:var(--soft);margin-bottom:6px}
 input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg-2);color:var(--ink);outline:none}
 input:focus,select:focus,textarea:focus{border-color:var(--go);background:var(--card)}
+textarea{resize:vertical;min-height:90px;font-family:monospace;font-size:.85rem}
 .form-grid{display:grid;gap:0 14px}@media(min-width:640px){.form-grid.c2{grid-template-columns:1fr 1fr}}
 .form-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
 .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}.toolbar input[type=search]{flex:1;min-width:180px}
@@ -96,7 +97,7 @@ if (!window.supabase) {
     codes:{l:'Codes',i:'🎟️'}, 
     serveurs:{l:'Serveurs',i:'🌐'}, 
     generateur:{l:'Générateur',i:'⚙️'}, 
-    admins:{l:'Staff & Revendeurs',i:'🛡️', adminOnly:true} 
+    admins:{l:'Staff',i:'🛡️', adminOnly:true} 
   };
 
   function renderNav(){
@@ -182,30 +183,82 @@ if (!window.supabase) {
     load();
   };
 
+  const TYPES = {
+    D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'],
+    H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'],
+    S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'],
+    P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'],
+    L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'],
+    U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'],
+    V:['V2Ray / Xray','v2rayJson'],
+    Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'],
+    WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'],
+    RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload']
+  };
+
   pages.serveurs = async (v)=>{
-    v.innerHTML = `<h1>Serveurs</h1><p class="sub">Configuration VPN</p><div id="list" class="list"><div class="skel"></div></div>`;
-    const {data} = await db.from('servers').select('*');
-    const box=$('#list'); box.innerHTML='';
-    if(!data?.length) return box.innerHTML='<p class="empty">Aucun serveur.</p>';
-    data.forEach(x=>box.append(el('div',{class:'row'},el('div',{class:'main'},el('div',{class:'title'},x.nom),el('div',{class:'meta'},x.type)),el('div',{class:'actions'},el('button',{class:'btn sm',onclick:()=>{if(state.role!=='admin')return toast('Réservé admin','err'); toast('Modification bientôt disponible','ok');}},'Modifier'),el('button',{class:'btn sm danger',onclick:async()=>{if(state.role!=='admin')return toast('Réservé admin','err'); if(await confirmDialog('Supprimer ?')){await db.from('servers').delete().eq('id',x.id); router();}}},'Suppr.')))));
+    v.innerHTML = `<h1>Serveurs</h1><p class="sub">Configuration VPN</p>
+      <div class="card" style="margin-bottom:20px"><form id="form-srv">
+        <label class="field"><span>Protocole</span><select name="type" id="srv-type"></select></label>
+        <div id="srv-fields" class="form-grid c2"></div>
+        <div class="form-actions"><button class="btn primary" id="srv-submit">Enregistrer</button><button type="button" class="btn" id="srv-cancel" hidden>Annuler</button></div>
+      </form></div>
+      <div id="srv-list" class="list"><div class="skel"></div></div>`;
+    const form = $('#form-srv'), select = $('#srv-type'), fields = $('#srv-fields'), list = $('#srv-list');
+    let editing = null;
+    Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
+    function drawFields(v={}){
+      fields.innerHTML='';
+      ['Name','MyServer','Flag',...TYPES[select.value][1].split(' ')].forEach(k=>{
+        const label = el('label',{class:'field'}), big = /ayload|Json|Headers/.test(k);
+        const i = el(big?'textarea':'input',{name:k,value:v[k]||'',required:k==='Name'});
+        label.innerHTML = `<span>${k==='Name'?'Nom':k==='MyServer'?'Description':k==='Flag'?'Drapeau':k}</span>`;
+        label.append(i); fields.append(label);
+      });
+    }
+    select.onchange = () => drawFields(Object.fromEntries(new FormData(form))); drawFields();
+    async function load(){
+      const {data,error} = await db.from('servers').select('*').order('id');
+      if(error) return list.innerHTML = `<p class="empty">Erreur: ${error.message}</p>`;
+      list.innerHTML = '';
+      if(!data.length) return list.innerHTML = '<p class="empty">Aucun serveur.</p>';
+      data.forEach(x=>list.append(el('div',{class:'row'}, el('div',{class:'main'}, el('div',{class:'title'}, `${x.data.Flag||''} ${x.nom}`), el('div',{class:'meta'}, `${TYPES[x.type]?.[0]||x.type} — ${x.data.MyServer||''}`)), el('div',{class:'actions'}, el('button',{class:'btn sm',onclick:()=>{if(state.role!=='admin')return toast('Réservé admin','err'); editing=x.id; select.value=x.type; drawFields(x.data); $('#srv-submit').textContent='Mettre à jour'; $('#srv-cancel').hidden=false; window.scrollTo(0,0);}},'Modifier'), el('button',{class:'btn sm danger',onclick:async()=>{if(state.role!=='admin')return toast('Réservé admin','err'); if(!await confirmDialog('Supprimer ce serveur ?'))return; await db.from('servers').delete().eq('id',x.id); load(); toast('Supprimé');}},'Suppr.')))));
+    }
+    $('#srv-cancel').onclick = ()=>{ editing=null; form.reset(); drawFields(); $('#srv-submit').textContent='Enregistrer'; $('#srv-cancel').hidden=true; };
+    form.onsubmit = async e => {
+      e.preventDefault(); const btn = $('#srv-submit'); btn.disabled = true;
+      const values = Object.fromEntries(new FormData(form)); const type = values.type; delete values.type;
+      if(type==='V'){ try{ JSON.parse(values.v2rayJson); }catch{ btn.disabled=false; return toast('JSON invalide','err'); } }
+      const row = { nom:values.Name, type, data:values, created_by:state.user.id };
+      const r = await (editing ? db.from('servers').update(row).eq('id',editing) : db.from('servers').insert(row));
+      btn.disabled = false;
+      if(r.error) return toast(r.error.message,'err');
+      editing=null; form.reset(); drawFields(); $('#srv-submit').textContent='Enregistrer'; $('#srv-cancel').hidden=true; toast('Enregistré'); load();
+    };
+    load();
   };
 
   pages.generateur = async (v)=>{
-    v.innerHTML = `<h1>Générateur</h1><p class="sub">Configuration finale pour l'app VPN</p>
+    v.innerHTML = `<h1>Générateur</h1><p class="sub">Fichier final</p>
       <div class="card" style="margin-bottom:20px"><div class="form-grid c2">
         <label class="field"><span>Version</span><input id="gen-ver" value="1.0"></label>
         <label class="field"><span>Notes</span><input id="gen-notes" value="Mise à jour"></label>
-      </div><div class="form-actions"><button class="btn primary" id="gen-btn">Générer</button><button class="btn" id="gen-copy" disabled>Copier</button><button class="btn" id="gen-dl" disabled>Télécharger</button></div></div>
-      <textarea id="gen-out" rows="15" readonly placeholder="Résultat..."></textarea>`;
+      </div><div class="form-actions">
+        <button class="btn primary" id="gen-btn">Générer</button>
+        <button class="btn" id="gen-copy" disabled>Copier</button>
+        <button class="btn" id="gen-dl" disabled>Télécharger</button>
+      </div></div><textarea id="gen-out" rows="15" readonly placeholder="Résultat..."></textarea>`;
     const out = $('#gen-out'), btn = $('#gen-btn'), btnCopy = $('#gen-copy'), btnDl = $('#gen-dl');
+    const REQ = 'ServerIP ProxyIP ProxyPort ServerUser ServerPass ServerPort SSLPort Payload SNI SlowChave NameServer SlowDns udpserver udpauth udpobfs udpbuffer udpdown udpup v2rayJson hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload rtHost rtPort rtPayload'.split(' ');
     btn.onclick = async () => {
       btn.disabled=true; btn.innerHTML='<span class="spin"></span>';
-      const {data} = await db.from('servers').select('*');
+      const {data,error} = await db.from('servers').select('*').order('id');
       btn.disabled=false; btn.textContent='Générer';
-      if(!data?.length) return toast('Aucun serveur configuré','err');
-      const Servers = data.map(x=>{ const o={Name:x.nom,Type:x.type,...x.data}; return o; });
+      if(error) return toast(error.message,'err');
+      if(!data.length) return toast('Ajoutez d’abord un serveur.','err');
+      const Servers = data.map(x=>{ const o={Name:'',MyServer:'',Flag:''}; REQ.forEach(k=>o[k]=''); Object.entries(x.data).forEach(([k,v])=>{if(v!=='')o[k]=v;}); ['S','P','H','D','L','V','U','Y','WS','RT'].forEach(t=>o['ZacDevz'+t]=(x.type===t)); return o; });
       out.value = JSON.stringify({Version:$('#gen-ver').value, ReleaseNotes:$('#gen-notes').value, Servers}, null, 2);
-      btnCopy.disabled=false; btnDl.disabled=false;
+      btnCopy.disabled=false; btnDl.disabled=false; toast('Généré');
     };
     btnCopy.onclick = () => copy(out.value);
     btnDl.onclick = () => { const u=URL.createObjectURL(new Blob([out.value]));const a=el('a',{href:u,download:'config.json'});document.body.append(a);a.click();a.remove(); };
@@ -224,13 +277,13 @@ if (!window.supabase) {
       const {data} = await db.from('admins').select('*'); const box=$('#list'); box.innerHTML='';
       data.forEach(x=>{
         const creditInput = el('input',{type:'number',value:x.credits||0,style:'width:80px;padding:4px;border-radius:6px;border:1px solid var(--line);margin-right:8px'});
-        const updateBtn = el('button',{class:'btn sm',text:'Mettre à jour',onclick:async()=>{
+        const updateBtn = el('button',{class:'btn sm',text:'OK',onclick:async()=>{
           await db.from('admins').update({credits: +creditInput.value}).eq('user_id',x.user_id);
           toast('Crédits mis à jour'); load();
         }});
         box.append(el('div',{class:'row'},
           el('div',{class:'main'},el('div',{class:'title'},x.user_id),el('div',{class:'meta'},`Rôle: ${x.role}`)),
-          el('div',{class:'actions'}, el('span',{class:'badge warn'},`${x.credits||0} crédits`), creditInput, updateBtn, el('button',{class:'btn sm danger',onclick:async()=>{if(await confirmDialog('Supprimer cet accès ?')){await db.from('admins').delete().eq('user_id',x.user_id);load();}}},'Suppr.'))
+          el('div',{class:'actions'}, el('span',{class:'badge warn'},`${x.credits||0} crédits`), creditInput, updateBtn, el('button',{class:'btn sm danger',onclick:async()=>{if(x.user_id===state.user.id)return toast('Impossible sur soi-même.','err'); if(await confirmDialog('Supprimer cet accès ?')){await db.from('admins').delete().eq('user_id',x.user_id);load();}}},'Suppr.'))
         ));
       });
     };
