@@ -1,245 +1,209 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tchiroma VPN, panel</title>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08745c">
+<title>Tchiroma VPN — Panel</title>
+<link rel="manifest" href="manifest.webmanifest">
 <style>
-:root{--bg:#eef3f1;--card:#fff;--ink:#10231f;--soft:#587069;--line:#d3dfdb;--go:#08745c;--on:#fff;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0d1a17;--card:#142520;--ink:#e6f2ee;--soft:#93aca4;--line:#27403a;--go:#4fd1ae;--on:#06201a;color-scheme:dark}}
-*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
-header{padding:16px;border-bottom:1px solid var(--line);font-weight:800;font-size:1.2rem}
-header small{display:block;font-weight:400;font-size:.8rem;color:var(--soft)}
-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line)}
-nav a{flex:1;text-align:center;padding:14px 2px;color:var(--soft);text-decoration:none;font-size:.8rem}
-nav a[aria-current]{color:var(--go);font-weight:700;box-shadow:inset 0 3px var(--go)}
-main{padding:16px 16px 90px;max-width:900px;margin:auto}
-h1{font-size:1.5rem;margin:0 0 12px}
-dl{background:var(--card);border-radius:14px;margin:0;padding:4px 16px}
-dl div{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}
-dl div:last-child{border:0}dd{margin:0;font-weight:700}
-.empty{background:var(--card);border-radius:14px;padding:20px;color:var(--soft)}
-.btn{display:inline-block;margin-top:14px;padding:12px 18px;border-radius:10px;background:var(--go);color:var(--on);text-decoration:none;font-weight:700}
-@media(min-width:760px){nav{top:0;right:auto;width:200px;flex-direction:column;justify-content:flex-start;padding-top:80px}
-nav a{flex:none;text-align:left;padding:14px 20px;font-size:1rem}body{padding-left:200px}}
-[hidden]{display:none!important}
-#login{max-width:380px;margin:auto;padding:24px 16px}label{display:block;margin-top:10px}
-input{display:block;width:100%;padding:12px;font:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
-button.btn{border:0;font:inherit;font-weight:700}#logout{display:block;margin:0 auto 90px}
-</style></head><body>
-<header>Tchiroma VPN<small id="status">Vérification…</small></header>
-<form id="login" hidden>
-<h1>Connexion admin</h1>
-<label>E-mail<input id="email" type="email" autocomplete="username" required></label>
-<label>Mot de passe<input id="password" type="password" autocomplete="current-password" required></label>
-<button class="btn">Se connecter</button>
-<p id="message" role="alert"></p>
-</form>
-<div id="app" hidden>
-<nav id="nav"></nav>
-<main id="view" aria-live="polite"></main>
-<button id="logout" class="btn">Se déconnecter</button>
-</div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script>
-const pages={
-  accueil:['Accueil','Vue d’ensemble'],
-  clients:['Clients','La liste de vos clients, avec recherche, blocage et expiration.'],
-  codes:['Codes','La création et la désactivation des codes VIP.'],
-  serveurs:['Serveurs','Vos serveurs VPN : ajouter, modifier, supprimer.'],
-  generateur:['Générateur','La création, le chiffrement et la publication de la configuration.']
-};
-function show(){
-  const key=pages[location.hash.slice(1)]?location.hash.slice(1):'accueil';
-  const [title,text]=pages[key];
-  nav.innerHTML=Object.entries(pages).map(([k,p])=>`<a href="#${k}" ${k===key?'aria-current="page"':''}>${p[0]}</a>`).join('');
-  view.innerHTML=`<h1>${title}</h1>`+(key==='accueil'
-    ?`<dl>${['Clients inscrits','En ligne','Comptes expirés','Codes actifs'].map(l=>`<div><dt>${l}</dt><dd>—</dd></div>`).join('')}</dl><a class="btn" href="#codes">Créer un code</a>`
-    :`<p class="empty">${text}<br>Cette page sera activée dans une prochaine étape.</p>`);
+:root{
+  --bg:#f6f8f7; --bg-2:#eef3f1; --card:#ffffff; --ink:#0c1c18; --soft:#587069;
+  --line:#e1e8e5; --go:#0a8f70; --go-ink:#fff; --danger:#d64545; --warn:#c98a00;
+  --radius:16px; --shadow:0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);
+  --tr:.18s ease; color-scheme:light;
 }
-const nav=document.getElementById('nav'),view=document.getElementById('view');
-addEventListener('hashchange',show);show();
+@media (prefers-color-scheme:dark){
+  :root{--bg:#0a1613;--bg-2:#0f1f1b;--card:#13241f;--ink:#e8f2ee;--soft:#8fa8a0;
+        --line:#1e332d;--go:#3dd3ae;--go-ink:#03120e;--danger:#ef6b6b;--warn:#e0a93a;
+        color-scheme:dark;}
+}
+html[data-theme="light"]{/* force light */--bg:#f6f8f7;--bg-2:#eef3f1;--card:#fff;--ink:#0c1c18;--soft:#587069;--line:#e1e8e5;--go:#0a8f70;--go-ink:#fff;color-scheme:light}
+html[data-theme="dark"]{--bg:#0a1613;--bg-2:#0f1f1b;--card:#13241f;--ink:#e8f2ee;--soft:#8fa8a0;--line:#1e332d;--go:#3dd3ae;--go-ink:#03120e;color-scheme:dark}
 
-const el=id=>document.getElementById(id);
-function screen(ok,msg=''){
-  el('app').hidden=!ok;el('login').hidden=ok;el('message').textContent=msg;
-  el('status').textContent=ok?'Connecté en tant qu’admin':'Accès réservé';
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+     background:radial-gradient(1200px 600px at 100% -10%,color-mix(in oklab,var(--go) 8%,transparent),transparent),var(--bg);
+     color:var(--ink);-webkit-font-smoothing:antialiased}
+a{color:var(--go);text-decoration:none}
+a:hover{text-decoration:underline}
+button{font:inherit}
+input,select,textarea{font:inherit}
+
+/* Layout */
+header.app-bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;
+  padding:calc(14px + env(safe-area-inset-top)) 18px 14px;background:color-mix(in oklab,var(--bg) 88%,transparent);
+  backdrop-filter:saturate(140%) blur(12px);border-bottom:1px solid var(--line)}
+.brand{display:flex;flex-direction:column;line-height:1.15}
+.brand strong{font-size:1.05rem;letter-spacing:.2px}
+.brand small{font-size:.75rem;color:var(--soft)}
+.brand .dot{width:8px;height:8px;border-radius:99px;background:var(--go);display:inline-block;margin-right:6px}
+.brand .dot.off{background:var(--danger)}
+
+nav.sidebar{position:fixed;inset:0 auto 0 0;width:220px;padding:calc(18px + env(safe-area-inset-top)) 12px 18px;
+  background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:4px;z-index:20}
+nav.sidebar a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--soft);
+  font-weight:600;font-size:.92rem;transition:var(--tr)}
+nav.sidebar a:hover{background:var(--bg-2);color:var(--ink);text-decoration:none}
+nav.sidebar a[aria-current]{background:color-mix(in oklab,var(--go) 14%,transparent);color:var(--go)}
+nav.sidebar .ico{width:20px;text-align:center}
+nav.sidebar .sep{flex:1}
+nav.sidebar .foot{padding:8px 6px;font-size:.72rem;color:var(--soft)}
+
+main{padding:22px;max-width:1000px;margin:0 auto;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+@media(min-width:860px){body{padding-left:220px}header.app-bar{position:static}main{padding-bottom:40px}}
+
+/* Typo */
+h1{font-size:1.55rem;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--soft);margin:0 0 18px;font-size:.92rem}
+h2{font-size:1.05rem;margin:26px 0 10px}
+
+/* Cards / grille */
+.grid{display:grid;gap:14px}
+@media(min-width:640px){.grid.c2{grid-template-columns:1fr 1fr}.grid.c3{grid-template-columns:repeat(3,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+.kpi .label{color:var(--soft);font-size:.82rem;text-transform:uppercase;letter-spacing:.04em}
+.kpi .value{font-size:2rem;font-weight:800;letter-spacing:-.02em;margin-top:4px}
+.kpi .trend{font-size:.8rem;color:var(--soft);margin-top:2px}
+.kpi .trend.up{color:var(--go)}
+
+/* Listes */
+.list{display:flex;flex-direction:column;gap:10px}
+.row{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;
+  display:flex;gap:12px;align-items:center;flex-wrap:wrap;transition:var(--tr)}
+.row:hover{border-color:color-mix(in oklab,var(--go) 30%,var(--line))}
+.row .main{flex:1;min-width:0}
+.row .title{font-weight:700}
+.row .meta{font-size:.82rem;color:var(--soft);display:flex;gap:10px;flex-wrap:wrap;margin-top:2px}
+.row .actions{display:flex;gap:6px;flex-wrap:wrap}
+
+/* Badges */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:700;letter-spacing:.02em}
+.badge.ok{background:color-mix(in oklab,var(--go) 18%,transparent);color:var(--go)}
+.badge.off{background:color-mix(in oklab,var(--soft) 16%,transparent);color:var(--soft)}
+.badge.danger{background:color-mix(in oklab,var(--danger) 16%,transparent);color:var(--danger)}
+.badge.warn{background:color-mix(in oklab,var(--warn) 18%,transparent);color:var(--warn)}
+
+/* Boutons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 14px;border-radius:10px;
+  border:1px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;cursor:pointer;
+  transition:var(--tr);user-select:none;text-decoration:none}
+.btn:hover{transform:translateY(-1px);border-color:color-mix(in oklab,var(--go) 40%,var(--line))}
+.btn:active{transform:none}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn.primary{background:var(--go);color:var(--go-ink);border-color:transparent}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.danger{color:var(--danger);border-color:color-mix(in oklab,var(--danger) 40%,var(--line))}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.sm{padding:6px 10px;font-size:.82rem;border-radius:8px}
+.btn.block{width:100%}
+
+/* Formulaires */
+label.field{display:block;margin:10px 0}
+label.field > span{display:block;font-size:.82rem;font-weight:600;color:var(--soft);margin-bottom:6px}
+label.field > span .req{color:var(--danger)}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;
+  background:var(--bg-2);color:var(--ink);transition:var(--tr);outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--go);background:var(--card);box-shadow:0 0 0 3px color-mix(in oklab,var(--go) 22%,transparent)}
+textarea{resize:vertical;min-height:90px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.85rem}
+.form-grid{display:grid;gap:0 14px}
+@media(min-width:640px){.form-grid.c2{grid-template-columns:1fr 1fr}}
+.form-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+
+/* Barre d'outils liste */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px}
+.toolbar input[type=search]{flex:1;min-width:180px}
+.toolbar .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.toolbar .seg button{border:0;background:transparent;padding:8px 12px;color:var(--soft);font-weight:700;cursor:pointer;font-size:.82rem}
+.toolbar .seg button[aria-pressed]{background:color-mix(in oklab,var(--go) 14%,transparent);color:var(--go)}
+
+/* Empty / skeleton / spinner */
+.empty{text-align:center;padding:40px 20px;color:var(--soft)}
+.empty .ico{font-size:2rem;opacity:.6}
+.skel{height:14px;border-radius:8px;background:linear-gradient(90deg,var(--bg-2),color-mix(in oklab,var(--bg-2) 60%,var(--line)),var(--bg-2));
+  background-size:200% 100%;animation:sk 1.2s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+.spin{width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:99px;display:inline-block;
+  animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+
+/* Modal */
+dialog.modal{padding:0;border:0;border-radius:var(--radius);background:var(--card);color:var(--ink);
+  max-width:520px;width:calc(100% - 32px);box-shadow:0 20px 60px rgba(0,0,0,.3)}
+dialog.modal::backdrop{background:rgba(0,0,0,.45);backdrop-filter:blur(2px)}
+.modal .head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.modal .head h3{margin:0;font-size:1.05rem}
+.modal .body{padding:18px}
+.modal .foot{padding:14px 18px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end}
+
+/* Toasts */
+#toasts{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));right:20px;z-index:60;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:var(--card);color:var(--ink);border:1px solid var(--line);padding:12px 14px;border-radius:12px;
+  box-shadow:var(--shadow);font-size:.9rem;min-width:220px;max-width:340px;pointer-events:auto;
+  animation:tin .2s ease both}
+.toast.ok{border-left:4px solid var(--go)}
+.toast.err{border-left:4px solid var(--danger)}
+.toast.warn{border-left:4px solid var(--warn)}
+@keyframes tin{from{transform:translateY(8px);opacity:0}to{transform:translateY(0);opacity:1}}
+
+/* Écran login */
+#login-wrap{min-height:100dvh;display:grid;place-items:center;padding:24px}
+#login{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);border-radius:20px;
+  padding:28px;box-shadow:var(--shadow)}
+#login h1{font-size:1.3rem;margin-bottom:4px}
+
+/* Nav mobile bottom */
+nav.mobile{display:none}
+@media(max-width:859px){
+  nav.sidebar{display:none}
+  nav.mobile{display:flex;position:fixed;inset:auto 0 0 0;background:color-mix(in oklab,var(--card) 92%,transparent);
+    backdrop-filter:blur(10px);border-top:1px solid var(--line);z-index:30;
+    padding-bottom:env(safe-area-inset-bottom)}
+  nav.mobile a{flex:1;text-align:center;padding:10px 4px 12px;color:var(--soft);font-size:.68rem;font-weight:600;
+    display:flex;flex-direction:column;align-items:center;gap:2px;text-decoration:none}
+  nav.mobile a .ico{font-size:1.15rem}
+  nav.mobile a[aria-current]{color:var(--go)}
 }
-if(!window.supabase){screen(false,'Chargement impossible. Vérifiez Internet puis rechargez la page.');}
-else{
-  const db=supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co','sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
-  async function codes(){
-    const box=el('view');
-    box.innerHTML=`<h1>Codes</h1><form>
-<label>Nom du client (facultatif)<input name="nom"></label>
-<label>Durée en jours<input name="jours" type="number" min="1" value="30" required></label>
-<label>Quota en Go (vide = illimité)<input name="quota" type="number" min="1" step="any"></label>
-<label>Appareils autorisés<input name="max" type="number" min="1" value="1" required></label>
-<button class="btn">Créer le code</button></form><p role="status"></p><div></div>`;
-    const form=box.querySelector('form'),info=box.querySelector('[role=status]'),list=box.querySelector('div');
-    async function load(){
-      const {data,error}=await db.from('codes').select('*').order('created_at',{ascending:false}).limit(100);
-      list.replaceChildren();
-      if(error){info.textContent='Lecture impossible : '+error.message;return;}
-      data.forEach(x=>{
-        const p=document.createElement('p');p.className='empty';
-        const end=x.expires_at?'expire le '+new Date(x.expires_at).toLocaleDateString('fr-FR'):x.jours+' jours dès l’activation';
-        p.textContent=`${x.code} | ${x.nom||'sans nom'} | ${end} | ${x.quota_go?x.quota_go+' Go':'illimité'} | ${x.max_appareils} appareil(s) | ${x.actif?'actif':'désactivé'}`;
-        p.append(document.createElement('br'));
-        const add=(label,action)=>{
-          const b=document.createElement('button');b.className='btn';b.style.marginRight='8px';b.textContent=label;
-          b.onclick=()=>action(b);p.append(b);
-        };
-        add('Copier',async b=>{try{await navigator.clipboard.writeText(x.code);b.textContent='Copié';}catch{b.textContent='Copie impossible';}});
-        add(x.actif?'Désactiver':'Activer',async b=>{
-          b.disabled=true;
-          const r=await db.from('codes').update({actif:!x.actif}).eq('id',x.id).select();
-          if(r.error||!r.data.length){info.textContent='Modification impossible.';b.disabled=false;return;}
-          load();
-        });
-        list.append(p);
-      });
-    }
-    form.onsubmit=async e=>{
-      e.preventDefault();
-      const f=new FormData(form),button=form.querySelector('button');button.disabled=true;
-      const abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-      const code='TCH-'+[...crypto.getRandomValues(new Uint8Array(12))].map(n=>abc[n%32]).join('');
-      const {error}=await db.from('codes').insert({code,nom:f.get('nom').trim()||null,jours:+f.get('jours'),
-        quota_go:f.get('quota')?+f.get('quota'):null,max_appareils:+f.get('max')});
-      button.disabled=false;
-      info.textContent=error?'Création impossible : '+error.message:'Code créé : '+code;
-      if(!error)load();
-    };
-    load();
-  }
-  const SSH='ServerIP ServerPort ServerUser ServerPass';
-  const TYPES={
-    D:['SSH direct',SSH+' Payload'],H:['SSH + proxy',SSH+' ProxyIP ProxyPort Payload'],
-    S:['SSH + SSL/SNI',SSH+' SSLPort SNI'],P:['SSH + SSL + payload',SSH+' SSLPort SNI Payload'],
-    L:['SlowDNS',SSH+' SlowChave NameServer SlowDns'],
-    U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'],
-    V:['V2Ray / Xray','v2rayJson'],Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'],
-    WS:['SSH WebSocket',SSH+' wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'],
-    RT:['SSH request',SSH+' rtHost rtPort rtPayload']};
-  const REQUIRED='ServerIP ProxyIP ProxyPort ServerUser ServerPass ServerPort SSLPort Payload SNI SlowChave NameServer SlowDns udpserver udpauth udpobfs udpbuffer udpdown udpup v2rayJson'.split(' ');
-  const message=(box,text)=>{box.querySelector('[role=status]').textContent=text;};
-  async function servers(){
-    const box=el('view');
-    box.innerHTML='<h1>Serveurs</h1><form><label>Protocole<select name="type"></select></label><div></div><button class="btn">Enregistrer</button></form><p role="status"></p><section></section>';
-    const form=box.querySelector('form'),select=form.type,fields=form.querySelector('div'),list=box.querySelector('section');
-    Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
-    let editing=null;
-    function draw(values={}){
-      fields.replaceChildren();
-      ['Name','MyServer','Flag',...TYPES[select.value][1].split(' ')].forEach(k=>{
-        const label=document.createElement('label'),big=/ayload|Json|Headers/.test(k);
-        const i=document.createElement(big?'textarea':'input');
-        label.textContent={Name:'Nom affiché',MyServer:'Pays ou description',Flag:'Drapeau'}[k]||k;
-        i.name=k;i.value=values[k]||'';i.required=k==='Name';i.autocomplete='off';
-        i.style.cssText='display:block;width:100%';label.append(i);fields.append(label);
-      });
-    }
-    select.onchange=()=>draw(Object.fromEntries(new FormData(form)));draw();
-    async function load(){
-      const {data,error}=await db.from('servers').select('*').order('id');
-      if(error)return message(box,'Lecture impossible : '+error.message);
-      list.replaceChildren();
-      data.forEach(x=>{
-        const p=document.createElement('p');p.className='empty';p.textContent=x.nom+' | '+TYPES[x.type]?.[0]+' ';
-        const add=(label,fn)=>{const b=document.createElement('button');b.className='btn';b.textContent=label;b.onclick=fn;p.append(b,' ');};
-        add('Modifier',()=>{editing=x.id;select.value=x.type;draw(x.data);scrollTo(0,0);});
-        add('Supprimer',async()=>{
-          if(!confirm('Supprimer '+x.nom+' ?'))return;
-          const r=await db.from('servers').delete().eq('id',x.id);
-          if(r.error)return message(box,r.error.message);
-          if(editing===x.id)editing=null;load();
-        });
-        list.append(p);
-      });
-    }
-    form.onsubmit=async e=>{
-      e.preventDefault();
-      const values=Object.fromEntries(new FormData(form)),type=values.type;delete values.type;
-      if(type==='V'){try{JSON.parse(values.v2rayJson);}catch{return message(box,'v2rayJson n’est pas un JSON valide.');}}
-      const row={nom:values.Name,type,data:values};
-      const r=await(editing?db.from('servers').update(row).eq('id',editing):db.from('servers').insert(row));
-      if(r.error)return message(box,'Échec : '+r.error.message);
-      editing=null;form.reset();draw();message(box,'Serveur enregistré.');load();
-    };
-    load();
-  }
-  async function generator(){
-    const box=el('view');
-    box.innerHTML='<h1>Générateur</h1><label>Version<input id="version" value="1.0"></label><label>Note de mise à jour<input id="notes" value="Mise à jour des serveurs"></label><button class="btn">Générer</button><p role="status"></p><textarea readonly rows="14" style="width:100%"></textarea>';
-    const out=box.querySelector('textarea');
-    box.querySelector('button').onclick=async()=>{
-      const {data,error}=await db.from('servers').select('*').order('id');
-      if(error)return message(box,error.message);
-      if(!data.length)return message(box,'Ajoutez d’abord un serveur.');
-      const Servers=data.map(x=>{
-        const o={Name:'',MyServer:'',Flag:''};REQUIRED.forEach(k=>o[k]='');
-        Object.entries(x.data).forEach(([k,v])=>{if(v!=='')o[k]=v;});
-        ['S','P','H','D','L','V','U','Y','WS','RT'].forEach(t=>o['ZacDevz'+t]=x.type===t);
-        return o;
-      });
-      out.value=JSON.stringify({Version:box.querySelector('#version').value,ReleaseNotes:box.querySelector('#notes').value,Servers},null,2);
-      message(box,Servers.length+' serveur(s). JSON en clair : ne le partagez pas.');
-    };
-  }
-  async function fill(){
-    if(!el('app').hidden&&location.hash==='#serveurs')return servers();
-    if(!el('app').hidden&&location.hash==='#generateur')return generator();
-    const page=location.hash.slice(1)||'accueil';
-    if(page==='codes'&&!el('app').hidden)return codes();
-    if(el('app').hidden||!['accueil','clients'].includes(page))return;
-    const [d,c]=await Promise.all([
-      db.from('devices').select('*,codes(code,expires_at)',{count:'exact'}).order('created_at',{ascending:false}),
-      db.from('codes').select('actif,expires_at')]);
-    if((location.hash.slice(1)||'accueil')!==page)return;
-    const box=el('view'),error=d.error||c.error;
-    if(error){const p=document.createElement('p');p.className='empty';p.textContent='Lecture impossible : '+error.message;box.append(p);return;}
-    const now=Date.now(),old=t=>t&&new Date(t)<now;
-    if(page==='accueil'){
-      const n=[d.count,d.data.filter(x=>x.last_seen&&now-new Date(x.last_seen)<300000).length,
-        d.data.filter(x=>old(x.codes?.expires_at)).length,c.data.filter(x=>x.actif&&!old(x.expires_at)).length];
-      box.querySelectorAll('dd').forEach((e,i)=>e.textContent=n[i]);return;
-    }
-    box.innerHTML='<h1>Clients</h1><input type="search" placeholder="Rechercher un nom ou un code"><div></div>';
-    const search=box.querySelector('input'),list=box.querySelector('div');
-    function draw(){
-      const q=search.value.toLowerCase();
-      const found=d.data.filter(x=>`${x.nom} ${x.device_id} ${x.codes?.code}`.toLowerCase().includes(q));
-      list.replaceChildren();
-      if(!found.length){list.innerHTML='<p class="empty">Aucun client à afficher.</p>';return;}
-      found.slice(0,100).forEach(x=>{
-        const p=document.createElement('p'),b=document.createElement('button');p.className='empty';
-        const end=x.codes?.expires_at?new Date(x.codes.expires_at).toLocaleDateString('fr-FR'):'non définie';
-        p.textContent=`${x.nom||x.device_id} | code ${x.codes?.code} | expiration ${end}${x.bloque?' | bloqué':''} `;
-        b.className='btn';b.textContent=x.bloque?'Débloquer':'Bloquer';
-        b.onclick=async()=>{
-          b.disabled=true;
-          const r=await db.from('devices').update({bloque:!x.bloque}).eq('id',x.id).select();
-          if(r.error||!r.data.length){b.disabled=false;b.textContent='Échec, réessayer';return;}
-          x.bloque=!x.bloque;draw();
-        };
-        p.append(document.createElement('br'),b);list.append(p);
-      });
-    }
-    search.oninput=draw;draw();
-  }
-  addEventListener('hashchange',fill);
-  async function check(){
-    const {data:{session}}=await db.auth.getSession();
-    if(!session)return screen(false);
-    const {data,error}=await db.from('admins').select('user_id').eq('user_id',session.user.id).maybeSingle();
-    if(error)return screen(false,'Vérification impossible : '+error.message);
-    if(!data){await db.auth.signOut();return screen(false,'Ce compte n’est pas administrateur.');}
-    screen(true);show();fill();
-  }
-  el('login').onsubmit=async e=>{
-    e.preventDefault();el('message').textContent='Connexion…';
-    const {error}=await db.auth.signInWithPassword({email:el('email').value.trim(),password:el('password').value});
-    if(error)return screen(false,'Connexion refusée : '+error.message);
-    el('password').value='';await check();
-  };
-  el('logout').onclick=async()=>{await db.auth.signOut();screen(false);};
-  check();
-}
-</script></body></html>
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+
+<!-- ====== LOGIN ====== -->
+<div id="login-wrap" hidden>
+  <form id="login">
+    <h1>Tchiroma VPN</h1>
+    <p class="sub">Espace réservé — admin & revendeur.</p>
+    <label class="field"><span>E-mail</span>
+      <input id="email" type="email" autocomplete="username" required autofocus></label>
+    <label class="field"><span>Mot de passe</span>
+      <input id="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn primary block" id="login-btn">Se connecter</button>
+    <p id="login-msg" role="alert" style="color:var(--danger);min-height:1.2em;margin:.8em 0 0;font-size:.85rem"></p>
+  </form>
+</div>
+
+<!-- ====== APP ====== -->
+<div id="app" hidden>
+  <header class="app-bar">
+    <div class="brand">
+      <strong><span class="dot" id="live-dot"></span>Tchiroma VPN</strong>
+      <small id="status">Vérification…</small>
+    </div>
+  </header>
+
+  <nav class="sidebar" id="nav-desktop" aria-label="Navigation principale"></nav>
+
+  <main id="view" aria-live="polite"></main>
+
+  <nav class="mobile" id="nav-mobile" aria-label="Navigation mobile"></nav>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
