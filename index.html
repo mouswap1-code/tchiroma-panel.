@@ -64,8 +64,54 @@ function screen(ok,msg=''){
 if(!window.supabase){screen(false,'Chargement impossible. Vérifiez Internet puis rechargez la page.');}
 else{
   const db=supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co','sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
+  async function codes(){
+    const box=el('view');
+    box.innerHTML=`<h1>Codes</h1><form>
+<label>Nom du client (facultatif)<input name="nom"></label>
+<label>Durée en jours<input name="jours" type="number" min="1" value="30" required></label>
+<label>Quota en Go (vide = illimité)<input name="quota" type="number" min="1" step="any"></label>
+<label>Appareils autorisés<input name="max" type="number" min="1" value="1" required></label>
+<button class="btn">Créer le code</button></form><p role="status"></p><div></div>`;
+    const form=box.querySelector('form'),info=box.querySelector('[role=status]'),list=box.querySelector('div');
+    async function load(){
+      const {data,error}=await db.from('codes').select('*').order('created_at',{ascending:false}).limit(100);
+      list.replaceChildren();
+      if(error){info.textContent='Lecture impossible : '+error.message;return;}
+      data.forEach(x=>{
+        const p=document.createElement('p');p.className='empty';
+        const end=x.expires_at?'expire le '+new Date(x.expires_at).toLocaleDateString('fr-FR'):x.jours+' jours dès l’activation';
+        p.textContent=`${x.code} | ${x.nom||'sans nom'} | ${end} | ${x.quota_go?x.quota_go+' Go':'illimité'} | ${x.max_appareils} appareil(s) | ${x.actif?'actif':'désactivé'}`;
+        p.append(document.createElement('br'));
+        const add=(label,action)=>{
+          const b=document.createElement('button');b.className='btn';b.style.marginRight='8px';b.textContent=label;
+          b.onclick=()=>action(b);p.append(b);
+        };
+        add('Copier',async b=>{try{await navigator.clipboard.writeText(x.code);b.textContent='Copié';}catch{b.textContent='Copie impossible';}});
+        add(x.actif?'Désactiver':'Activer',async b=>{
+          b.disabled=true;
+          const r=await db.from('codes').update({actif:!x.actif}).eq('id',x.id).select();
+          if(r.error||!r.data.length){info.textContent='Modification impossible.';b.disabled=false;return;}
+          load();
+        });
+        list.append(p);
+      });
+    }
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const f=new FormData(form),button=form.querySelector('button');button.disabled=true;
+      const abc='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const code='TCH-'+[...crypto.getRandomValues(new Uint8Array(12))].map(n=>abc[n%32]).join('');
+      const {error}=await db.from('codes').insert({code,nom:f.get('nom').trim()||null,jours:+f.get('jours'),
+        quota_go:f.get('quota')?+f.get('quota'):null,max_appareils:+f.get('max')});
+      button.disabled=false;
+      info.textContent=error?'Création impossible : '+error.message:'Code créé : '+code;
+      if(!error)load();
+    };
+    load();
+  }
   async function fill(){
     const page=location.hash.slice(1)||'accueil';
+    if(page==='codes'&&!el('app').hidden)return codes();
     if(el('app').hidden||!['accueil','clients'].includes(page))return;
     const [d,c]=await Promise.all([
       db.from('devices').select('*,codes(code,expires_at)',{count:'exact'}).order('created_at',{ascending:false}),
