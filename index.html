@@ -93,10 +93,15 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 .server-config-item .config-inputs { display: flex; gap: 8px; flex: 2; }
 .server-config-item input[type="number"] { width: 70px; padding: 6px; font-size: 12px; background: var(--bg-card); }
 
-/* Styles pour la consommation de données */
-.data-usage { display: flex; align-items: center; gap: 8px; font-size: 13px; }
-.progress-bar { width: 100px; height: 8px; background: var(--bg-hover); border-radius: 4px; overflow: hidden; }
-.progress-fill { height: 100%; background: var(--primary); border-radius: 4px; transition: width 0.3s ease; }
+/* --- STYLE DEMANDÉ POUR LA LISTE DES CLIENTS --- */
+.client-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+.client-name { font-size: 20px; font-weight: 700; color: var(--text); margin-bottom: 4px; }
+.client-date { font-size: 13px; color: var(--text-muted); margin-bottom: 12px; }
+.client-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.code-row { display: flex; align-items: center; justify-content: space-between; background: var(--bg); padding: 10px 14px; border-radius: 8px; border: 1px dashed var(--border); margin-bottom: 16px; }
+.code-text { font-family: monospace; font-size: 13px; color: var(--success); }
+.btn-icon { background: none; border: none; cursor: pointer; color: var(--text-muted); display: flex; align-items: center; justify-content: center; padding: 4px; transition: color 0.2s; }
+.btn-icon:hover { color: var(--primary); }
 </style>
 </head>
 <body>
@@ -183,7 +188,7 @@ async function renderDashboard() {
   }).join('');
 }
 
-// --- APPAREILS (Avec consommation en temps réel) ---
+// --- APPAREILS ---
 async function renderDevices() {
   $('#page-content').innerHTML = `
     <div class="page-header"><h1>Appareils</h1><p>Validité, codes d'activation et consommation</p></div>
@@ -196,7 +201,6 @@ async function renderDevices() {
     <div class="input-group" style="margin-bottom:20px;"><input type="search" placeholder="Rechercher un appareil..." id="search-device"></div>
     <div id="devices-list"></div>`;
 
-  // On charge les données
   let devicesData = [];
   const loadDevices = async () => {
     const { data } = await db.from('devices').select('*, codes(code, expires_at, configs)').order('last_seen', {ascending: false});
@@ -214,9 +218,8 @@ async function renderDevices() {
       const isExpired = d.codes?.expires_at && new Date(d.codes.expires_at) < Date.now();
       const online = d.last_seen && now-new Date(d.last_seen)<300000;
       
-      // Récupérer la limite de données (depuis la config du code)
       const configs = d.codes?.configs || [];
-      const relatedConfig = configs.find(c => c.server_id === d.server_id) || configs[0]; // Simplification
+      const relatedConfig = configs.find(c => c.server_id === d.server_id) || configs[0];
       const quotaLimit = relatedConfig?.quota_go || 0;
       const used = d.data_used_gb || 0;
       const percent = quotaLimit > 0 ? Math.min(100, (used / quotaLimit) * 100) : 0;
@@ -248,7 +251,6 @@ async function renderDevices() {
     });
   };
 
-  // Écouter les modifications en temps réel
   if(state.realtimeSub) db.removeChannel(state.realtimeSub);
   state.realtimeSub = db.channel('devices_changes')
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'devices' }, payload => {
@@ -311,7 +313,7 @@ window.editServer = (s) => { $('#srv-id').value = s.id; $('#srv-name').value = s
 window.resetServerForm = () => { $('#server-form').reset(); $('#srv-id').value = ''; $('#srv-submit').textContent = 'Enregistrer'; $('#srv-cancel').style.display = 'none'; };
 window.deleteServer = async (id) => { if (!confirm('Supprimer ce serveur ?')) return; await db.from('servers').delete().eq('id', id); showToast('Serveur supprimé'); renderConfigs(); };
 
-// --- CLIENTS ---
+// --- CLIENTS (Le nouveau design demandé) ---
 async function renderClients() {
   $('#page-content').innerHTML = `
     <div class="page-header">
@@ -319,7 +321,7 @@ async function renderClients() {
       <button class="btn btn-primary" onclick="openCreateClientModal()">+ Créer un client</button>
     </div>
     <div class="input-group" style="margin-bottom:20px;">
-      <input type="search" placeholder="Rechercher un client par nom, code ou appareil..." id="search-client">
+      <input type="search" placeholder="Rechercher un client par nom, code..." id="search-client">
     </div>
     <div class="card"><div class="card-header"><h3>Liste des clients & codes</h3></div><div id="codes-list"><p style="color:var(--text-muted);">Chargement...</p></div></div>`;
 
@@ -347,21 +349,30 @@ async function renderClients() {
         }).join('');
         
         return `
-        <div class="list-item">
-          <div class="item-info">
-            <p>${c.code}</p>
-            <small>Client: ${c.nom || 'Anonyme'} ${c.device_activated_id ? `• Appareil: ${c.device_activated_id}` : ''}</small>
-            <div style="margin-top:6px;">
-              <span class="badge ${c.actif ? 'badge-success' : 'badge-danger'}">${c.actif ? 'Actif' : 'Inactif'}</span>
-              ${c.is_used ? `<span class="badge badge-danger">Utilisé</span>` : '<span class="badge badge-warning">Non utilisé</span>'}
-              ${configBadges || '<span class="badge badge-warning">Aucune config</span>'}
-            </div>
+        <div class="client-card">
+          <!-- LE NOM DU CLIENT EN GRAND ET EN HAUT -->
+          <div class="client-name">${c.nom || 'Client Anonyme'}</div>
+          <div class="client-date">Créé le ${new Date(c.created_at).toLocaleDateString('fr-FR')}</div>
+          
+          <div class="client-badges">
+            <span class="badge ${c.actif ? 'badge-success' : 'badge-danger'}">${c.actif ? 'Actif' : 'Inactif'}</span>
+            ${c.is_used ? `<span class="badge badge-danger">Utilisé</span>` : '<span class="badge badge-warning">Non utilisé</span>'}
+            ${configBadges || '<span class="badge badge-warning">Aucune config</span>'}
           </div>
-          <div class="item-actions">
+
+          <!-- LE CODE EN BAS DANS UN ENCADRÉ AVEC ICÔNE DE COPIE -->
+          <div class="code-row">
+            <span class="code-text">${c.code}</span>
+            <button class="btn-icon" onclick="copyCode('${c.code}')" title="Copier le code">
+              <!-- Icône SVG de copie -->
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+            </button>
+          </div>
+
+          <div class="item-actions" style="justify-content: flex-end;">
             <button class="btn btn-sm btn-primary" onclick="openEditClient('${c.id}')">Modifier</button>
             ${c.is_used ? `<button class="btn btn-sm" style="background:var(--bg-hover);" onclick="resetCode('${c.id}')">Réinitialiser</button>` : ''}
-            <button class="btn btn-sm" style="background:var(--bg-hover);" onclick="copyCode('${c.code}')">Copier</button>
-            <button class="btn btn-sm btn-danger" onclick="deleteCode('${c.id}')">Suppr.</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteCode('${c.id}')">Supprimer</button>
           </div>
         </div>`;
       }).join('');
@@ -514,7 +525,7 @@ window.openEditClient = async (codeId) => {
   };
 };
 
-window.copyCode = (code) => { navigator.clipboard.writeText(code); showToast('Copié !'); };
+window.copyCode = (code) => { navigator.clipboard.writeText(code); showToast('Code copié !'); };
 window.resetCode = async (id) => { if(!confirm("Réinitialiser ce code ?")) return; await db.from('codes').update({ is_used: false, device_activated_id: null }).eq('id', id); showToast('Code réinitialisé'); renderClients(); };
 
 // --- ADMIN ---
@@ -564,4 +575,4 @@ $('#login-form').onsubmit = async (e) => { e.preventDefault(); const btn = $('#l
 init();
 </script>
 </body>
-</html>
+  </html>
