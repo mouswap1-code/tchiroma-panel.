@@ -34,7 +34,7 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 .mobile-header h2 { font-size: 16px; display: flex; align-items: center; gap: 8px; }
 .menu-btn { padding: 8px; color: var(--text-muted); }
 .page { padding: 24px; max-width: 1200px; margin: 0 auto; width: 100%; }
-.page-header { margin-bottom: 24px; }
+.page-header { margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 .page-header h1 { font-size: 24px; font-weight: 700; margin-bottom: 4px; }
 .page-header p { color: var(--text-muted); font-size: 14px; }
 .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
@@ -92,11 +92,6 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 .server-config-item input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); }
 .server-config-item .config-inputs { display: flex; gap: 8px; flex: 2; }
 .server-config-item input[type="number"] { width: 70px; padding: 6px; font-size: 12px; background: var(--bg-card); }
-
-/* Styles pour la sélection multiple */
-.list-item.selectable { padding-left: 40px; position: relative; }
-.list-item input[type="checkbox"] { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
-.bulk-actions { background: var(--primary); color: #fff; padding: 12px 20px; border-radius: 8px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(14, 165, 233, 0.4); }
 </style>
 </head>
 <body>
@@ -241,173 +236,157 @@ window.deleteServer = async (id) => { if (!confirm('Supprimer ce serveur ?')) re
 // --- CLIENTS ---
 async function renderClients() {
   $('#page-content').innerHTML = `
-    <div class="page-header"><h1>Gestion Clients</h1><p>Générer et modifier les accès</p></div>
-    <div class="card">
-      <div class="card-header"><h3>Nouveau client / Vente de code</h3></div>
-      <form id="code-form">
-        <div class="grid-2">
-          <div class="input-group"><label>Nom du client (optionnel)</label><input id="code-nom" placeholder="Ex: Lamin"></div>
-          ${state.role === 'revendeur' ? `<div class="input-group"><label>Coût en crédits</label><input type="number" id="code-cost" value="1" min="0" required></div>` : ''}
-        </div>
-        <div class="input-group">
-          <label>Attribuer des configurations (Serveurs, Quotas, Durées)</label>
-          <div id="code-servers-list"></div>
-        </div>
-        <button type="submit" class="btn btn-primary" id="code-btn">Créer le code client</button>
-        <button type="button" class="btn" style="background:var(--bg-hover);" id="csv-btn">Export CSV</button>
-      </form>
+    <div class="page-header">
+      <div>
+        <h1>Gestion Clients</h1>
+        <p>Gérez les accès et configurations</p>
+      </div>
+      <button class="btn btn-primary" onclick="openCreateClientModal()">+ Créer un client</button>
     </div>
     
-    <div id="bulk-container"></div>
+    <!-- Barre de recherche ajoutée ici -->
+    <div class="input-group" style="margin-bottom:20px;">
+      <input type="search" placeholder="Rechercher un client par nom, code ou appareil..." id="search-client">
+    </div>
 
-    <div class="card"><div class="card-header"><h3>Liste des clients & codes</h3></div><div id="codes-list"></div></div>`;
-
-  const { data: servers } = await db.from('servers').select('id, nom, type, data');
-  const serversListBox = $('#code-servers-list');
-  if(servers) {
-    servers.forEach(s => {
-      serversListBox.innerHTML += `
-        <div class="server-config-item">
-          <label class="srv-check">
-            <input type="checkbox" class="srv-checkbox" value="${s.id}" onchange="this.closest('.server-config-item').querySelector('.config-inputs').style.display = this.checked ? 'flex' : 'none'">
-            <span>${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})</span>
-          </label>
-          <div class="config-inputs" style="display:none;">
-            <input type="number" class="srv-jours" placeholder="Jours" value="30" title="Durée en jours">
-            <input type="number" class="srv-quota" placeholder="Go" title="Quota en Go (vide = illimité)">
-          </div>
-        </div>`;
-    });
-  } else {
-    serversListBox.innerHTML = '<p style="color:var(--text-muted); padding:10px;">Aucun serveur configuré.</p>';
-  }
+    <div class="card"><div class="card-header"><h3>Liste des clients & codes</h3></div><div id="codes-list"><p style="color:var(--text-muted);">Chargement...</p></div></div>`;
 
   let codesData = [];
-  let selectedIds = new Set();
-
   const load = async () => {
     let req = db.from('codes').select('*').order('created_at', {ascending: false}).limit(100);
     if (state.role === 'revendeur') req = req.eq('created_by', state.user.id);
     const { data } = await req;
     codesData = data || [];
-    selectedIds.clear();
-    updateBulkBar();
-    drawList();
-  };
-
-  const drawList = () => {
-    const list = $('#codes-list');
-    if (codesData.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun code généré.</p>';
     
-    list.innerHTML = codesData.map(c => {
-      const configs = c.configs || [];
-      const configBadges = configs.map(cfg => {
-        const srv = servers?.find(s => s.id === cfg.server_id);
-        return `<span class="badge badge-blue">${srv?.nom || 'Serveur'} (${cfg.jours}j - ${cfg.quota_go ? cfg.quota_go+'Go' : '∞'})</span>`;
-      }).join('');
+    const { data: servers } = await db.from('servers').select('id, nom, data');
+    
+    const drawList = (filter='') => {
+      const list = $('#codes-list');
+      if (codesData.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun client enregistré.</p>';
       
-      return `
-      <div class="list-item selectable">
-        <input type="checkbox" class="code-select" value="${c.id}" ${selectedIds.has(c.id) ? 'checked' : ''} onchange="toggleSelect('${c.id}')">
-        <div class="item-info">
-          <p>${c.code}</p>
-          <small>Client: ${c.nom || 'Anonyme'}</small>
-          <div style="margin-top:6px;">
-            <span class="badge ${c.actif ? 'badge-success' : 'badge-danger'}">${c.actif ? 'Actif' : 'Inactif'}</span>
-            ${c.is_used ? `<span class="badge badge-danger">Utilisé</span>` : '<span class="badge badge-warning">Non utilisé</span>'}
-            ${configBadges || '<span class="badge badge-warning">Aucune config</span>'}
+      const filtered = codesData.filter(c => 
+        `${c.code} ${c.nom || ''} ${c.device_activated_id || ''}`.toLowerCase().includes(filter.toLowerCase())
+      );
+
+      if (filtered.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun client ne correspond à votre recherche.</p>';
+      
+      list.innerHTML = filtered.map(c => {
+        const configs = c.configs || [];
+        const configBadges = configs.map(cfg => {
+          const srv = servers?.find(s => s.id === cfg.server_id);
+          return `<span class="badge badge-blue">${srv?.nom || 'Serveur'} (${cfg.jours}j - ${cfg.quota_go ? cfg.quota_go+'Go' : '∞'})</span>`;
+        }).join('');
+        
+        return `
+        <div class="list-item">
+          <div class="item-info">
+            <p>${c.code}</p>
+            <small>Client: ${c.nom || 'Anonyme'} ${c.device_activated_id ? `• Appareil: ${c.device_activated_id}` : ''}</small>
+            <div style="margin-top:6px;">
+              <span class="badge ${c.actif ? 'badge-success' : 'badge-danger'}">${c.actif ? 'Actif' : 'Inactif'}</span>
+              ${c.is_used ? `<span class="badge badge-danger">Utilisé</span>` : '<span class="badge badge-warning">Non utilisé</span>'}
+              ${configBadges || '<span class="badge badge-warning">Aucune config</span>'}
+            </div>
           </div>
-        </div>
-        <div class="item-actions">
-          <button class="btn btn-sm btn-primary" onclick="openEditClient('${c.id}')">Modifier</button>
-          ${c.is_used ? `<button class="btn btn-sm" style="background:var(--bg-hover);" onclick="resetCode('${c.id}')">Réinitialiser</button>` : ''}
-          <button class="btn btn-sm" style="background:var(--bg-hover);" onclick="copyCode('${c.code}')">Copier</button>
-          <button class="btn btn-sm btn-danger" onclick="deleteCode('${c.id}')">Suppr.</button>
-        </div>
-      </div>`;
-    }).join('');
-  };
-
-  window.toggleSelect = (id) => {
-    if(selectedIds.has(id)) selectedIds.delete(id);
-    else selectedIds.add(id);
-    updateBulkBar();
-  };
-
-  const updateBulkBar = () => {
-    const container = $('#bulk-container');
-    if(selectedIds.size > 0) {
-      container.innerHTML = `
-        <div class="bulk-actions">
-          <span><b>${selectedIds.size}</b> client(s) sélectionné(s)</span>
-          <button class="btn btn-sm" style="background:#fff; color:var(--danger);" onclick="deleteSelected()">Supprimer la sélection</button>
+          <div class="item-actions">
+            <button class="btn btn-sm btn-primary" onclick="openEditClient('${c.id}')">Modifier</button>
+            ${c.is_used ? `<button class="btn btn-sm" style="background:var(--bg-hover);" onclick="resetCode('${c.id}')">Réinitialiser</button>` : ''}
+            <button class="btn btn-sm" style="background:var(--bg-hover);" onclick="copyCode('${c.code}')">Copier</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteCode('${c.id}')">Suppr.</button>
+          </div>
         </div>`;
-    } else {
-      container.innerHTML = '';
-    }
-  };
+      }).join('');
+    };
 
-  window.deleteSelected = async () => {
-    if(!confirm(`Supprimer ${selectedIds.size} client(s) ? Cette action est irréversible.`)) return;
-    const ids = Array.from(selectedIds);
-    const { error } = await db.from('codes').delete().in('id', ids);
-    if(error) return showToast(error.message, 'err');
-    showToast(`${ids.length} client(s) supprimé(s)`);
-    load();
+    // Écouteur pour la barre de recherche
+    $('#search-client').oninput = (e) => drawList(e.target.value);
+    drawList();
   };
 
   window.deleteCode = async (id) => {
     if(!confirm("Supprimer définitivement ce client ?")) return;
     const { error } = await db.from('codes').delete().eq('id', id);
     if(error) return showToast(error.message, 'err');
-    showToast('Client supprimé'); load();
+    showToast('Client supprimé'); renderClients();
   };
+  
+  load();
+}
 
-  window.toggleServerInputs = (checkbox) => {
-    const inputs = checkbox.closest('.server-config-item').querySelector('.config-inputs');
-    inputs.style.display = checkbox.checked ? 'flex' : 'none';
-  };
+// --- MODAL CRÉATION CLIENT ---
+window.openCreateClientModal = async () => {
+  const { data: servers } = await db.from('servers').select('id, nom, type, data');
+  let serversHtml = '';
+  servers.forEach(s => {
+    serversHtml += `
+      <div class="server-config-item">
+        <label class="srv-check">
+          <input type="checkbox" class="new-srv-checkbox" value="${s.id}" onchange="this.closest('.server-config-item').querySelector('.config-inputs').style.display = this.checked ? 'flex' : 'none'">
+          <span>${s.data?.Flag || ''} ${s.nom}</span>
+        </label>
+        <div class="config-inputs" style="display:none;">
+          <input type="number" class="new-srv-jours" placeholder="Jours" value="30" title="Durée">
+          <input type="number" class="new-srv-quota" placeholder="Go" title="Quota">
+        </div>
+      </div>`;
+  });
 
-  $('#code-form').onsubmit = async (e) => {
-    e.preventDefault(); const btn = $('#code-btn'); btn.disabled = true;
-    
-    let cost = 1;
-    if (state.role === 'revendeur') {
-      cost = +$('#code-cost').value;
-      if (state.credits < cost) { btn.disabled = false; return showToast('Crédits insuffisants !', 'err'); }
-    }
+  document.getElementById('modal-container').innerHTML = `
+    <div class="modal-overlay" id="create-modal">
+      <div class="modal-content">
+        <div class="modal-header"><h3>Créer un nouveau client</h3><span class="modal-close" onclick="document.getElementById('create-modal').remove()">✕</span></div>
+        <form id="create-form">
+          <div class="grid-2">
+            <div class="input-group"><label>Nom du client</label><input id="new-nom" placeholder="Ex: Lamin" required></div>
+            ${state.role === 'revendeur' ? `<div class="input-group"><label>Coût (crédits)</label><input type="number" id="new-cost" value="1" min="1"></div>` : ''}
+          </div>
+          <div class="input-group">
+            <label>Configurations VPN</label>
+            <div>${serversHtml}</div>
+          </div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Créer le client</button>
+        </form>
+      </div>
+    </div>`;
+
+  document.getElementById('create-form').onsubmit = async (e) => {
+    e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Création...';
     
     const configs = [];
-    document.querySelectorAll('.server-config-item').forEach(item => {
-      const cb = item.querySelector('.srv-checkbox');
+    document.querySelectorAll('#create-form .server-config-item').forEach(item => {
+      const cb = item.querySelector('.new-srv-checkbox');
       if(cb.checked) {
-        const jours = +item.querySelector('.srv-jours').value || 30;
-        const quota = item.querySelector('.srv-quota').value ? +item.querySelector('.srv-quota').value : null;
+        const jours = +item.querySelector('.new-srv-jours').value || 30;
+        const quota = item.querySelector('.new-srv-quota').value ? +item.querySelector('.new-srv-quota').value : null;
         const expiresAt = new Date(); expiresAt.setDate(expiresAt.getDate() + jours);
         configs.push({ server_id: +cb.value, jours, quota_go: quota, expires_at: expiresAt.toISOString() });
       }
     });
     
-    if(configs.length === 0) { btn.disabled = false; return showToast('Sélectionnez au moins un serveur', 'err'); }
+    if(configs.length === 0) { btn.disabled = false; btn.textContent = 'Créer le client'; return showToast('Sélectionnez au moins un serveur', 'err'); }
+
+    let cost = 1;
+    if (state.role === 'revendeur') {
+      cost = +document.getElementById('new-cost').value;
+      if (state.credits < cost) { btn.disabled = false; btn.textContent = 'Créer le client'; return showToast('Crédits insuffisants', 'err'); }
+    }
 
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const codeStr = 'TCH-' + [...crypto.getRandomValues(new Uint8Array(12))].map(n => abc[n%32]).join('');
 
-    const row = { code: codeStr, nom: $('#code-nom').value || null, configs: configs, cost, created_by: state.user.id };
+    const row = { code: codeStr, nom: document.getElementById('new-nom').value || null, configs: configs, cost, created_by: state.user.id };
     
     const { error } = await db.from('codes').insert(row);
-    btn.disabled = false; if (error) return showToast(error.message, 'err');
+    btn.disabled = false; btn.textContent = 'Créer le client';
+    if (error) return showToast(error.message, 'err');
     
     if (state.role === 'revendeur') { state.credits -= cost; await db.from('admins').update({ credits: state.credits }).eq('user_id', state.user.id); }
     
-    showToast('Client créé avec succès !'); $('#code-nom').value = ''; load();
+    showToast('Client créé avec succès !'); document.getElementById('create-modal').remove(); renderClients();
   };
-  
-  $('#csv-btn').onclick = () => { const csv = "Code,Nom,Actif\n" + codesData.map(c => `${c.code},${c.nom || ''},${c.actif}`).join("\n"); const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); const a = document.createElement('a'); a.href = url; a.download = 'codes.csv'; a.click(); URL.revokeObjectURL(url); };
-  load();
-}
+};
 
-// --- MODAL DE MODIFICATION CLIENT ---
+// --- MODAL MODIFICATION CLIENT ---
 window.openEditClient = async (codeId) => {
   const { data: code } = await db.from('codes').select('*').eq('id', codeId).single();
   const { data: servers } = await db.from('servers').select('id, nom, type, data');
