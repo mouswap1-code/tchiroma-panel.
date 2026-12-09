@@ -92,6 +92,11 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 .server-config-item input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); }
 .server-config-item .config-inputs { display: flex; gap: 8px; flex: 2; }
 .server-config-item input[type="number"] { width: 70px; padding: 6px; font-size: 12px; background: var(--bg-card); }
+
+/* Styles pour la consommation de données */
+.data-usage { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.progress-bar { width: 100px; height: 8px; background: var(--bg-hover); border-radius: 4px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--primary); border-radius: 4px; transition: width 0.3s ease; }
 </style>
 </head>
 <body>
@@ -128,7 +133,7 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
-const state = { user: null, role: null, credits: 0, currentPage: 'dashboard' };
+const state = { user: null, role: null, credits: 0, currentPage: 'dashboard', realtimeSub: null };
 
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => [...r.querySelectorAll(s)];
@@ -145,45 +150,118 @@ async function renderDashboard() {
     <div class="page-header"><h1>Tableau de bord</h1><p>Vue d'ensemble de votre réseau</p></div>
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-icon blue">👥</div><div class="kpi-value" id="kpi-total">...</div><div class="kpi-label">Total appareils</div></div>
-      <div class="kpi-card"><div class="kpi-icon green">🛡️</div><div class="kpi-value" id="kpi-active">...</div><div class="kpi-label">Actifs</div></div>
+      <div class="kpi-card"><div class="kpi-icon green">🛡️</div><div class="kpi-value" id="kpi-active">...</div><div class="kpi-label">En ligne (5 min)</div></div>
       <div class="kpi-card"><div class="kpi-icon red">🚫</div><div class="kpi-value" id="kpi-expired">...</div><div class="kpi-label">Expirés</div></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><h3>Appareils connectés récemment</h3></div>
+      <div id="recent-devices"></div>
     </div>`;
-  const { data: devices } = await db.from('devices').select('*, codes(expires_at)');
-  if(devices) {
-    const now = Date.now();
-    $('#kpi-total').textContent = devices.length;
-    $('#kpi-active').textContent = devices.filter(d => !d.bloque && (!d.codes?.expires_at || new Date(d.codes.expires_at) > now)).length;
-    $('#kpi-expired').textContent = devices.filter(d => d.codes?.expires_at && new Date(d.codes.expires_at) < now).length;
-  }
+  
+  const { data: devices } = await db.from('devices').select('*, codes(code, expires_at)').order('last_seen', {ascending: false}).limit(10);
+  
+  const now = Date.now();
+  $('#kpi-total').textContent = devices?.length || 0;
+  $('#kpi-active').textContent = devices?.filter(d => d.last_seen && now-new Date(d.last_seen)<300000).length || 0;
+  $('#kpi-expired').textContent = devices?.filter(d => d.codes?.expires_at && new Date(d.codes.expires_at) < now).length || 0;
+
+  const list = $('#recent-devices');
+  if(!devices || devices.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucune activité récente.</p>';
+  
+  list.innerHTML = devices.map(d => {
+    const online = d.last_seen && now-new Date(d.last_seen)<300000;
+    return `
+      <div class="list-item">
+        <div class="item-info">
+          <p>${d.nom || 'Sans nom'}</p>
+          <small>ID: ${d.device_id} • Code: ${d.codes?.code || 'Aucun'}</small>
+          <div style="margin-top:6px;">
+            <span class="badge ${online ? 'badge-success' : 'badge-danger'}">${online ? 'En ligne' : 'Hors ligne'}</span>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
 }
 
-// --- APPAREILS ---
+// --- APPAREILS (Avec consommation en temps réel) ---
 async function renderDevices() {
   $('#page-content').innerHTML = `
-    <div class="page-header"><h1>Appareils</h1><p>Validité et codes d'activation</p></div>
+    <div class="page-header"><h1>Appareils</h1><p>Validité, codes d'activation et consommation</p></div>
     <div class="card" style="margin-bottom:20px; border-left: 4px solid var(--primary);">
-      <h3>💡 À quoi sert cette page ?</h3>
+      <h3>💡 Consommation en temps réel</h3>
       <p style="color:var(--text-muted); font-size:13px; margin-top:8px;">
-        Chaque fois qu'un client entre son code dans l'application VPN, son téléphone s'enregistre ici. 
-        Vous pouvez voir qui est connecté, quand il l'a fait, et <b>bloquer</b> un appareil en cas de partage de compte.
+        La consommation de données (en Go) est mise à jour automatiquement par l'application VPN.
       </p>
     </div>
     <div class="input-group" style="margin-bottom:20px;"><input type="search" placeholder="Rechercher un appareil..." id="search-device"></div>
     <div id="devices-list"></div>`;
-  const { data: devices } = await db.from('devices').select('*, codes(code, expires_at)').order('created_at', {ascending: false});
+
+  // On charge les données
+  let devicesData = [];
+  const loadDevices = async () => {
+    const { data } = await db.from('devices').select('*, codes(code, expires_at, configs)').order('last_seen', {ascending: false});
+    devicesData = data || [];
+    drawList();
+  };
+
   const drawList = (filter='') => {
     const list = $('#devices-list'); list.innerHTML = '';
-    const filtered = (devices||[]).filter(d => `${d.nom} ${d.device_id} ${d.codes?.code}`.toLowerCase().includes(filter.toLowerCase()));
-    if(filtered.length === 0) return list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:40px;">Aucun appareil trouvé pour le moment.</p>';
+    const filtered = devicesData.filter(d => `${d.nom} ${d.device_id} ${d.codes?.code}`.toLowerCase().includes(filter.toLowerCase()));
+    if(filtered.length === 0) return list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:40px;">Aucun appareil trouvé.</p>';
+    
+    const now = Date.now();
     filtered.forEach(d => {
       const isExpired = d.codes?.expires_at && new Date(d.codes.expires_at) < Date.now();
+      const online = d.last_seen && now-new Date(d.last_seen)<300000;
+      
+      // Récupérer la limite de données (depuis la config du code)
+      const configs = d.codes?.configs || [];
+      const relatedConfig = configs.find(c => c.server_id === d.server_id) || configs[0]; // Simplification
+      const quotaLimit = relatedConfig?.quota_go || 0;
+      const used = d.data_used_gb || 0;
+      const percent = quotaLimit > 0 ? Math.min(100, (used / quotaLimit) * 100) : 0;
+
       const statusBadge = d.bloque ? '<span class="badge badge-danger">Bloqué</span>' : isExpired ? '<span class="badge badge-warning">Expiré</span>' : '<span class="badge badge-success">Actif</span>';
-      list.innerHTML += `<div class="list-item"><div class="item-info"><p>${d.nom || 'Sans nom'}</p><small>ID Appareil: ${d.device_id} • Code utilisé: ${d.codes?.code || 'Aucun'}</small><div style="margin-top:6px;">${statusBadge}</div></div><div class="item-actions"><button class="btn btn-sm btn-danger" onclick="toggleBlock('${d.id}', ${d.bloque})">${d.bloque ? 'Débloquer' : 'Bloquer'}</button></div></div>`;
+      
+      list.innerHTML += `
+        <div class="list-item">
+          <div class="item-info">
+            <p>${d.nom || 'Sans nom'}</p>
+            <small>ID: ${d.device_id} • Code: ${d.codes?.code || 'Aucun'}</small>
+            <div style="margin-top:6px;">
+              ${statusBadge}
+              <span class="badge ${online ? 'badge-success' : 'badge-danger'}">${online ? 'En ligne' : 'Hors ligne'}</span>
+            </div>
+            <div class="data-usage" style="margin-top:8px;">
+              <span>${used.toFixed(2)} Go ${quotaLimit > 0 ? `/ ${quotaLimit} Go` : ''}</span>
+              ${quotaLimit > 0 ? `
+                <div class="progress-bar">
+                  <div class="progress-fill" style="width: ${percent}%;"></div>
+                </div>
+              ` : ''}
+            </div>
+          </div>
+          <div class="item-actions">
+            <button class="btn btn-sm btn-danger" onclick="toggleBlock('${d.id}', ${d.bloque})">${d.bloque ? 'Débloquer' : 'Bloquer'}</button>
+          </div>
+        </div>`;
     });
   };
-  drawList(); $('#search-device').oninput = (e) => drawList(e.target.value);
+
+  // Écouter les modifications en temps réel
+  if(state.realtimeSub) db.removeChannel(state.realtimeSub);
+  state.realtimeSub = db.channel('devices_changes')
+    .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'devices' }, payload => {
+      const updated = payload.new;
+      const idx = devicesData.findIndex(d => d.id === updated.id);
+      if(idx !== -1) { devicesData[idx] = { ...devicesData[idx], ...updated }; drawList($('#search-device').value); }
+    })
+    .subscribe();
+
+  $('#search-device').oninput = (e) => drawList(e.target.value);
+  loadDevices();
 }
-window.toggleBlock = async (id, currentStatus) => { await db.from('devices').update({ bloque: !currentStatus }).eq('id', id); showToast('Statut mis à jour !'); renderDevices(); };
+window.toggleBlock = async (id, currentStatus) => { await db.from('devices').update({ bloque: !currentStatus }).eq('id', id); showToast('Statut mis à jour !'); };
 
 // --- CONFIGS VPN ---
 async function renderConfigs() {
@@ -237,18 +315,12 @@ window.deleteServer = async (id) => { if (!confirm('Supprimer ce serveur ?')) re
 async function renderClients() {
   $('#page-content').innerHTML = `
     <div class="page-header">
-      <div>
-        <h1>Gestion Clients</h1>
-        <p>Gérez les accès et configurations</p>
-      </div>
+      <div><h1>Gestion Clients</h1><p>Gérez les accès et configurations</p></div>
       <button class="btn btn-primary" onclick="openCreateClientModal()">+ Créer un client</button>
     </div>
-    
-    <!-- Barre de recherche ajoutée ici -->
     <div class="input-group" style="margin-bottom:20px;">
       <input type="search" placeholder="Rechercher un client par nom, code ou appareil..." id="search-client">
     </div>
-
     <div class="card"><div class="card-header"><h3>Liste des clients & codes</h3></div><div id="codes-list"><p style="color:var(--text-muted);">Chargement...</p></div></div>`;
 
   let codesData = [];
@@ -264,10 +336,7 @@ async function renderClients() {
       const list = $('#codes-list');
       if (codesData.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun client enregistré.</p>';
       
-      const filtered = codesData.filter(c => 
-        `${c.code} ${c.nom || ''} ${c.device_activated_id || ''}`.toLowerCase().includes(filter.toLowerCase())
-      );
-
+      const filtered = codesData.filter(c => `${c.code} ${c.nom || ''} ${c.device_activated_id || ''}`.toLowerCase().includes(filter.toLowerCase()));
       if (filtered.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun client ne correspond à votre recherche.</p>';
       
       list.innerHTML = filtered.map(c => {
@@ -298,7 +367,6 @@ async function renderClients() {
       }).join('');
     };
 
-    // Écouteur pour la barre de recherche
     $('#search-client').oninput = (e) => drawList(e.target.value);
     drawList();
   };
