@@ -137,7 +137,7 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
-const state = { user: null, role: null, credits: 0, currentPage: 'dashboard', realtimeSub: null };
+const state = { user: null, role: null, credits: 0, currentPage: 'dashboard' };
 
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => [...r.querySelectorAll(s)];
@@ -264,53 +264,145 @@ async function renderDevices() {
 }
 window.toggleBlock = async (id, currentStatus) => { await db.from('devices').update({ bloque: !currentStatus }).eq('id', id); showToast('Statut mis à jour !'); };
 
-// --- CONFIGS VPN ---
+// --- CONFIGS VPN (LE CHANGEMENT EST ICI) ---
 async function renderConfigs() {
   $('#page-content').innerHTML = `
-    <div class="page-header"><h1>Configurations VPN</h1><p>Gérez vos serveurs et protocoles</p></div>
-    <div class="card" id="form-card">
-      <div class="card-header"><h3>Ajouter / Modifier un serveur</h3></div>
-      <form id="server-form">
-        <div class="grid-2">
-          <div class="input-group"><label>Protocole</label><select id="srv-type"></select></div>
-          <div class="input-group"><label>Nom du serveur</label><input id="srv-name" required></div>
-          <div class="input-group"><label>Description / Pays</label><input id="srv-desc"></div>
-          <div class="input-group"><label>Drapeau</label><input id="srv-flag"></div>
-        </div>
-        <div id="srv-dynamic-fields"></div>
-        <input type="hidden" id="srv-id">
-        <button type="submit" class="btn btn-primary" id="srv-submit">Enregistrer</button>
-        <button type="button" class="btn btn-danger" id="srv-cancel" style="display:none;" onclick="resetServerForm()">Annuler</button>
-      </form>
+    <div class="page-header">
+      <div><h1>Configurations VPN</h1><p>Gérez vos serveurs et protocoles</p></div>
+      <button class="btn btn-primary" onclick="openAddServerModal()">+ Ajouter un serveur</button>
     </div>
     <div class="card"><div class="card-header"><h3>Liste des serveurs</h3></div><div id="server-list"></div></div>`;
-  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
-  const select = $('#srv-type'); Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
-  function drawDynamicFields(values={}) {
-    const box = $('#srv-dynamic-fields'); box.innerHTML = '<div class="grid-2">';
-    TYPES[select.value][1].split(' ').forEach(k => { const isBig = /Payload|Json|Headers/.test(k); box.innerHTML += `<div class="input-group"><label>${k}</label>${isBig ? `<textarea id="srv-${k}" rows="3">${values[k]||''}</textarea>` : `<input id="srv-${k}" value="${values[k]||''}">`}</div>`; });
-    box.innerHTML += '</div>';
-  }
-  select.onchange = () => drawDynamicFields(); drawDynamicFields();
+
   const { data: servers } = await db.from('servers').select('*').order('id');
   const list = $('#server-list');
   if (servers && servers.length > 0) {
-    list.innerHTML = servers.map(s => `<div class="list-item"><div class="item-info"><p>${s.data?.Flag || ''} ${s.nom}</p><small>Type: ${TYPES[s.type]?.[0] || s.type} — ${s.data?.MyServer || ''}</small></div><div class="item-actions"><button class="btn btn-sm" style="background:var(--bg-hover);" onclick='editServer(${JSON.stringify(s)})'>Modifier</button><button class="btn btn-sm btn-danger" onclick="deleteServer('${s.id}')">Suppr.</button></div></div>`).join('');
-  } else { list.innerHTML = '<p style="color:var(--text-muted);">Aucun serveur configuré.</p>'; }
-  $('#server-form').onsubmit = async (e) => {
-    e.preventDefault(); const btn = $('#srv-submit'); btn.disabled = true; const id = $('#srv-id').value; const type = select.value;
-    const data = { MyServer: $('#srv-desc').value, Flag: $('#srv-flag').value };
-    TYPES[type][1].split(' ').forEach(k => { data[k] = $(`#srv-${k}`)?.value || ''; });
-    if (type === 'V') { try { JSON.parse(data.v2rayJson); } catch { btn.disabled = false; return showToast('JSON invalide', 'err'); } }
-    const row = { nom: $('#srv-name').value, type, data, created_by: state.user.id };
-    const r = await (id ? db.from('servers').update(row).eq('id', id) : db.from('servers').insert(row));
-    btn.disabled = false; if (r.error) return showToast(r.error.message, 'err');
-    showToast('Serveur enregistré !'); renderConfigs();
-  };
+    list.innerHTML = servers.map(s => `
+      <div class="list-item">
+        <div class="item-info">
+          <p>${s.data?.Flag || ''} ${s.nom}</p>
+          <small>Type: ${s.type}</small>
+        </div>
+        <div class="item-actions">
+          <button class="btn btn-sm btn-primary" onclick="openEditServerModal('${s.id}')">Modifier</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteServer('${s.id}')">Supprimer</button>
+        </div>
+      </div>`).join('');
+  } else { 
+    list.innerHTML = '<p style="color:var(--text-muted);">Aucun serveur configuré.</p>'; 
+  }
 }
-window.editServer = (s) => { $('#srv-id').value = s.id; $('#srv-name').value = s.nom; $('#srv-desc').value = s.data?.MyServer || ''; $('#srv-flag').value = s.data?.Flag || ''; $('#srv-type').value = s.type; $('#srv-type').dispatchEvent(new Event('change')); setTimeout(() => { Object.keys(s.data || {}).forEach(k => { if ($(`#srv-${k}`)) $(`#srv-${k}`).value = s.data[k]; }); }, 50); $('#srv-submit').textContent = 'Mettre à jour'; $('#srv-cancel').style.display = 'inline-block'; window.scrollTo(0, 0); };
-window.resetServerForm = () => { $('#server-form').reset(); $('#srv-id').value = ''; $('#srv-submit').textContent = 'Enregistrer'; $('#srv-cancel').style.display = 'none'; };
-window.deleteServer = async (id) => { if (!confirm('Supprimer ce serveur ?')) return; await db.from('servers').delete().eq('id', id); showToast('Serveur supprimé'); renderConfigs(); };
+
+// --- MODAL AJOUT SERVEUR ---
+window.openAddServerModal = () => {
+  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
+  
+  document.getElementById('modal-container').innerHTML = `
+    <div class="modal-overlay" id="srv-modal">
+      <div class="modal-content">
+        <div class="modal-header"><h3>Ajouter un serveur</h3><span class="modal-close" onclick="document.getElementById('srv-modal').remove()">✕</span></div>
+        <form id="server-form">
+          <input type="hidden" id="srv-id" value="">
+          <div class="grid-2">
+            <div class="input-group"><label>Protocole</label><select id="srv-type"></select></div>
+            <div class="input-group"><label>Nom du serveur</label><input id="srv-name" required></div>
+            <div class="input-group"><label>Description / Pays</label><input id="srv-desc"></div>
+            <div class="input-group"><label>Drapeau</label><input id="srv-flag"></div>
+          </div>
+          <div id="srv-dynamic-fields"></div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer</button>
+        </form>
+      </div>
+    </div>`;
+
+  const select = $('#srv-type'); 
+  Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
+
+  const drawDynamicFields = (values={}) => {
+    const box = $('#srv-dynamic-fields'); box.innerHTML = '<div class="grid-2">';
+    TYPES[select.value][1].split(' ').forEach(k => { 
+      const isBig = /Payload|Json|Headers/.test(k); 
+      box.innerHTML += `<div class="input-group"><label>${k}</label>${isBig ? `<textarea id="srv-${k}" rows="3">${values[k]||''}</textarea>` : `<input id="srv-${k}" value="${values[k]||''}">`}</div>`; 
+    });
+    box.innerHTML += '</div>';
+  };
+
+  select.onchange = () => drawDynamicFields();
+  drawDynamicFields();
+
+  $('#server-form').onsubmit = async (e) => {
+    e.preventDefault(); 
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    const data = { MyServer: $('#srv-desc').value, Flag: $('#srv-flag').value };
+    TYPES[select.value][1].split(' ').forEach(k => { data[k] = $(`#srv-${k}`)?.value || ''; });
+    if (select.value === 'V') { try { JSON.parse(data.v2rayJson); } catch { btn.disabled = false; return showToast('JSON invalide', 'err'); } }
+    
+    const row = { nom: $('#srv-name').value, type: select.value, data, created_by: state.user.id };
+    const r = await db.from('servers').insert(row);
+    btn.disabled = false; 
+    if (r.error) return showToast(r.error.message, 'err');
+    showToast('Serveur ajouté !'); document.getElementById('srv-modal').remove(); renderConfigs();
+  };
+};
+
+// --- MODAL MODIFICATION SERVEUR ---
+window.openEditServerModal = async (id) => {
+  const { data: s } = await db.from('servers').select('*').eq('id', id).single();
+  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
+  
+  document.getElementById('modal-container').innerHTML = `
+    <div class="modal-overlay" id="srv-modal">
+      <div class="modal-content">
+        <div class="modal-header"><h3>Modifier un serveur</h3><span class="modal-close" onclick="document.getElementById('srv-modal').remove()">✕</span></div>
+        <form id="server-form">
+          <input type="hidden" id="srv-id" value="${s.id}">
+          <div class="grid-2">
+            <div class="input-group"><label>Protocole</label><select id="srv-type"></select></div>
+            <div class="input-group"><label>Nom du serveur</label><input id="srv-name" value="${s.nom}" required></div>
+            <div class="input-group"><label>Description / Pays</label><input id="srv-desc" value="${s.data?.MyServer||''}"></div>
+            <div class="input-group"><label>Drapeau</label><input id="srv-flag" value="${s.data?.Flag||''}"></div>
+          </div>
+          <div id="srv-dynamic-fields"></div>
+          <button type="submit" class="btn btn-primary" style="width:100%;">Mettre à jour</button>
+        </form>
+      </div>
+    </div>`;
+
+  const select = $('#srv-type'); 
+  Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
+  select.value = s.type;
+
+  const drawDynamicFields = (values={}) => {
+    const box = $('#srv-dynamic-fields'); box.innerHTML = '<div class="grid-2">';
+    TYPES[select.value][1].split(' ').forEach(k => { 
+      const isBig = /Payload|Json|Headers/.test(k); 
+      box.innerHTML += `<div class="input-group"><label>${k}</label>${isBig ? `<textarea id="srv-${k}" rows="3">${values[k]||''}</textarea>` : `<input id="srv-${k}" value="${values[k]||''}">`}</div>`; 
+    });
+    box.innerHTML += '</div>';
+  };
+
+  select.onchange = () => drawDynamicFields();
+  drawDynamicFields(s.data);
+
+  $('#server-form').onsubmit = async (e) => {
+    e.preventDefault(); 
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    const data = { MyServer: $('#srv-desc').value, Flag: $('#srv-flag').value };
+    TYPES[select.value][1].split(' ').forEach(k => { data[k] = $(`#srv-${k}`)?.value || ''; });
+    if (select.value === 'V') { try { JSON.parse(data.v2rayJson); } catch { btn.disabled = false; return showToast('JSON invalide', 'err'); } }
+    
+    const row = { nom: $('#srv-name').value, type: select.value, data };
+    const r = await db.from('servers').update(row).eq('id', id);
+    btn.disabled = false; 
+    if (r.error) return showToast(r.error.message, 'err');
+    showToast('Serveur modifié !'); document.getElementById('srv-modal').remove(); renderConfigs();
+  };
+};
+
+window.deleteServer = async (id) => { 
+  if (!confirm('Voulez-vous vraiment supprimer ce serveur ? Cette action est irréversible.')) return; 
+  await db.from('servers').delete().eq('id', id); 
+  showToast('Serveur supprimé'); renderConfigs(); 
+};
 
 // --- CLIENTS ---
 async function renderClients() {
@@ -366,12 +458,11 @@ async function renderClients() {
           </div>
 
           <div class="item-actions" style="justify-content: flex-end;">
-            <!-- BOUTON BLOQUER / DÉBLOQUER AJOUTÉ ICI -->
+            <!-- BOUTON RÉINITIALISER BIEN PRÉSENT ICI -->
+            ${c.is_used ? `<button class="btn btn-sm" style="background:var(--bg-hover);" onclick="resetCode('${c.id}')">Réinitialiser</button>` : ''}
             <button class="btn btn-sm ${c.actif ? 'btn-danger' : 'btn-primary'}" onclick="toggleClientStatus('${c.id}', ${c.actif})">
               ${c.actif ? 'Bloquer' : 'Débloquer'}
             </button>
-            
-            ${c.is_used ? `<button class="btn btn-sm" style="background:var(--bg-hover);" onclick="resetCode('${c.id}')">Réinitialiser</button>` : ''}
             <button class="btn btn-sm btn-primary" onclick="openEditClient('${c.id}')">Modifier</button>
             <button class="btn btn-sm btn-danger" onclick="deleteCode('${c.id}')">Supprimer</button>
           </div>
@@ -588,4 +679,4 @@ $('#login-form').onsubmit = async (e) => { e.preventDefault(); const btn = $('#l
 init();
 </script>
 </body>
-</html>
+  </html>
