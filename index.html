@@ -7,6 +7,7 @@
 <title>Tchiroma VPN — Panel</title>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
+/* === THÈME TCHIROMA VPN === */
 :root {
   --bg: #0b1120;
   --bg-gradient: radial-gradient(circle at 0% 0%, #0f172a 0%, transparent 50%), radial-gradient(circle at 100% 100%, #082f49 0%, transparent 50%), #0b1120;
@@ -19,17 +20,32 @@
   --primary-gradient: linear-gradient(135deg, #0ea5e9, #3b82f6);
   --danger: #ef4444;
   --success: #10b981;
-  --warning: #f59e0b;
   --shadow-glow: 0 0 20px rgba(14, 165, 233, 0.3);
 }
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { font-family: 'Inter', sans-serif; background: var(--bg-gradient); background-attachment: fixed; color: var(--text); -webkit-font-smoothing: antialiased; display: flex; min-height: 100vh; }
+body {
+  font-family: 'Inter', sans-serif;
+  background: var(--bg-gradient);
+  background-attachment: fixed;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  display: flex; min-height: 100vh;
+}
 a { color: var(--primary); text-decoration: none; }
 input, select, textarea, button { font-family: inherit; font-size: 14px; }
 button { cursor: pointer; border: none; background: none; color: inherit; }
+
+/* SVG ICONS */
 svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 
-.sidebar { width: 260px; background: var(--glass-bg); backdrop-filter: blur(20px); border-right: 1px solid var(--glass-border); display: flex; flex-direction: column; position: fixed; top: 0; bottom: 0; left: 0; z-index: 100; transform: translateX(-100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+/* === SIDEBAR === */
+.sidebar {
+  width: 260px; background: var(--glass-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border-right: 1px solid var(--glass-border);
+  display: flex; flex-direction: column; position: fixed; top: 0; bottom: 0; left: 0; z-index: 100;
+  transform: translateX(-100%); transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
 .sidebar.open { transform: translateX(0); }
 .sidebar-header { padding: 24px 20px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--glass-border); }
 .sidebar-header .logo-icon { width: 38px; height: 38px; background: var(--primary-gradient); border-radius: 10px; display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-glow); color: #fff; }
@@ -37,16 +53,28 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 .sidebar-header h1 { font-size: 18px; font-weight: 800; color: var(--text); }
 .sidebar-header small { display: block; font-size: 11px; color: var(--text-muted); font-weight: 500; }
 .sidebar-nav { padding: 20px 12px; flex: 1; overflow-y: auto; }
-.sidebar-nav a { display: flex; align-items: center; gap: 14px; padding: 14px 18px; color: var(--text-muted); border-radius: 12px; font-weight: 600; font-size: 14px; margin-bottom: 6px; transition: 0.2s; border: 1px solid transparent; }
+.sidebar-nav a {
+  display: flex; align-items: center; gap: 14px; padding: 14px 18px; color: var(--text-muted);
+  border-radius: 12px; font-weight: 600; font-size: 14px; margin-bottom: 6px; transition: 0.2s;
+  border: 1px solid transparent;
+}
 .sidebar-nav a:hover { background: var(--glass-hover); color: var(--text); }
-.sidebar-nav a.active { background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--primary); box-shadow: inset 0 0 20px rgba(14, 165, 233, 0.05); position: relative; overflow: hidden; }
-.sidebar-nav a.active::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--primary-gradient); border-radius: 0 4px 4px 0; }
+.sidebar-nav a.active {
+  background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--primary);
+  box-shadow: inset 0 0 20px rgba(14, 165, 233, 0.05); position: relative; overflow: hidden;
+}
+.sidebar-nav a.active::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--primary-gradient);
+  border-radius: 0 4px 4px 0;
+}
+.sidebar-nav a.active svg { color: var(--primary); }
 .sidebar-footer { padding: 20px; border-top: 1px solid var(--glass-border); }
 .user-profile { display: flex; align-items: center; gap: 12px; background: var(--glass-bg); padding: 12px; border-radius: 12px; border: 1px solid var(--glass-border); }
 .user-avatar { width: 40px; height: 40px; background: var(--primary-gradient); color: #fff; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 800; box-shadow: var(--shadow-glow); }
 .user-info p { font-size: 14px; font-weight: 700; }
 .user-info small { font-size: 11px; color: var(--primary); font-weight: 600; }
 
+/* === MAIN === */
 .main-content { flex: 1; margin-left: 0; transition: margin-left 0.3s ease; display: flex; flex-direction: column; min-height: 100vh; }
 @media (min-width: 1024px) { .sidebar { transform: translateX(0); } .main-content { margin-left: 260px; } .mobile-header { display: none; } }
 .mobile-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; background: rgba(11, 17, 32, 0.8); backdrop-filter: blur(10px); border-bottom: 1px solid var(--glass-border); position: sticky; top: 0; z-index: 50; }
@@ -56,11 +84,12 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 .page-header h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; color: var(--text); margin-bottom: 6px; }
 .page-header p { color: var(--text-muted); font-size: 14px; }
 
+/* === CARTES === */
 .card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 20px; padding: 24px; margin-bottom: 24px; backdrop-filter: blur(10px); box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2); }
 .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .card-header h3 { font-size: 18px; font-weight: 700; }
 .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px; margin-bottom: 30px; }
-.kpi-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; align-items: flex-start; backdrop-filter: blur(10px); }
+.kpi-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; backdrop-filter: blur(10px); }
 .kpi-icon { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 16px; }
 .kpi-icon.blue { background: rgba(14, 165, 233, 0.15); color: var(--primary); }
 .kpi-icon.green { background: rgba(16, 185, 129, 0.15); color: var(--success); }
@@ -68,17 +97,17 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 .kpi-value { font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: -1px; }
 .kpi-label { font-size: 13px; color: var(--text-muted); margin-top: 8px; font-weight: 500; }
 
+/* === BOUTONS === */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 20px; border-radius: 12px; font-weight: 700; font-size: 14px; transition: 0.2s; }
 .btn-primary { background: var(--primary-gradient); color: #fff; border: none; box-shadow: var(--shadow-glow); }
 .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 30px rgba(14, 165, 233, 0.5); }
 .btn-danger { background: rgba(239, 68, 68, 0.1); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.2); }
 .btn-danger:hover { background: rgba(239, 68, 68, 0.2); }
-.btn-warning { background: rgba(245, 158, 11, 0.1); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.2); }
-.btn-warning:hover { background: rgba(245, 158, 11, 0.2); }
 .btn-sm { padding: 8px 14px; font-size: 12px; border-radius: 8px; }
 .btn-glass { background: var(--glass-bg); border: 1px solid var(--glass-border); color: var(--text); }
 .btn-glass:hover { background: var(--glass-hover); }
 
+/* === FORMULAIRES === */
 .input-group { margin-bottom: 20px; }
 .input-group label { display: block; font-size: 13px; color: var(--text-muted); font-weight: 600; margin-bottom: 8px; }
 .input-group input, .input-group select, .input-group textarea { width: 100%; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--glass-border); color: var(--text); padding: 14px 16px; border-radius: 12px; outline: none; transition: 0.2s; font-size: 14px; }
@@ -86,18 +115,21 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 .grid-2 { display: grid; grid-template-columns: 1fr; gap: 20px; }
 @media(min-width: 640px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
 
+/* === LISTES === */
 .list-item { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 16px; padding: 20px; margin-bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; backdrop-filter: blur(10px); transition: 0.2s; }
 .list-item:hover { background: var(--glass-hover); border-color: rgba(255, 255, 255, 0.15); }
 .item-info p { font-weight: 700; font-size: 16px; margin-bottom: 6px; }
 .item-info small { color: var(--text-muted); font-size: 13px; display: block; }
 .item-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
+/* === BADGES === */
 .badge { padding: 6px 12px; border-radius: 8px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; margin-right: 6px; margin-bottom: 6px; }
 .badge-success { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
 .badge-danger { background: rgba(239, 68, 68, 0.15); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
-.badge-warning { background: rgba(245, 158, 11, 0.15); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.3); }
+.badge-warning { background: rgba(245, 158, 11, 0.15); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
 .badge-blue { background: rgba(14, 165, 233, 0.15); color: var(--primary); border: 1px solid rgba(14, 165, 233, 0.3); }
 
+/* === CLIENT CARD === */
 .client-card { background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 20px; padding: 24px; margin-bottom: 20px; backdrop-filter: blur(10px); transition: 0.2s; }
 .client-card:hover { border-color: rgba(14, 165, 233, 0.3); }
 .client-name { font-size: 22px; font-weight: 800; color: var(--text); margin-bottom: 6px; }
@@ -108,12 +140,12 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 .btn-icon { background: none; border: none; cursor: pointer; color: var(--text-muted); display: flex; align-items: center; justify-content: center; padding: 8px; transition: 0.2s; border-radius: 8px; }
 .btn-icon:hover { color: var(--primary); background: rgba(255, 255, 255, 0.05); }
 
+/* === MODAL & LOGIN === */
 #login-screen { position: fixed; inset: 0; background: var(--bg-gradient); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 9999; }
 .login-box { width: 100%; max-width: 420px; background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 24px; padding: 40px; backdrop-filter: blur(20px); box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
 .login-box h2 { font-size: 28px; text-align: center; margin-bottom: 8px; font-weight: 800; color: var(--text); }
 .login-box p { text-align: center; color: var(--text-muted); font-size: 14px; margin-bottom: 32px; }
 .login-box .btn { width: 100%; margin-top: 10px; }
-
 .modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(5px); display: flex; align-items: center; justify-content: center; z-index: 10000; padding: 20px; }
 .modal-content { background: #111827; border: 1px solid var(--glass-border); border-radius: 24px; width: 100%; max-width: 600px; padding: 30px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
@@ -125,7 +157,6 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 .server-config-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
 .server-config-item .config-inputs { display: flex; gap: 10px; flex: 2; }
 .server-config-item input[type="number"] { width: 80px; padding: 8px; font-size: 13px; background: rgba(0,0,0,0.3); border-radius: 8px; color: var(--text); border: 1px solid var(--glass-border); }
-
 #toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 10000; display: flex; flex-direction: column; gap: 12px; }
 .toast { background: #111827; color: var(--text); border: 1px solid var(--glass-border); padding: 16px 20px; border-radius: 12px; font-size: 14px; font-weight: 600; box-shadow: 0 8px 32px rgba(0,0,0,0.5); border-left: 4px solid var(--primary); }
 .toast.error { border-left-color: var(--danger); }
@@ -180,11 +211,13 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 <script>
 const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
 const state = { user: null, role: null, credits: 0, currentPage: 'dashboard', realtimeSub: null };
+const isCodeExpired = (c) => !!c && ((c.expires_at && new Date(c.expires_at) < Date.now()) || ((c.configs || []).length > 0 && (c.configs || []).every(g => g.expires_at && new Date(g.expires_at) < Date.now())));
 
 const $ = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const el = (t,p={},...k)=>{const n=document.createElement(t);for(const[a,b]of Object.entries(p)){if(a==='class')n.className=b;else if(a==='html')n.innerHTML=b;else if(a==='text')n.textContent=b;else if(a.startsWith('on'))n[a]=b;else n.setAttribute(a,b)}k.flat().forEach(c=>c!=null&&n.append(c));return n};
 
+// === ICONS SVG ===
 const ICONS = {
   dashboard: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>',
   devices: '<svg class="ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>',
@@ -192,10 +225,10 @@ const ICONS = {
   clients: '<svg class="ico" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>',
   admin: '<svg class="ico" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>',
   copy: '<svg class="ico" style="width:18px; height:18px;" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>',
-  wifi: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>',
+  check: '<svg class="ico" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg>',
   ban: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>',
-  plus: '<svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>',
-  pause: '<svg class="ico" viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>'
+  wifi: '<svg class="ico" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>',
+  plus: '<svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>'
 };
 
 function showToast(msg, type='ok') { const t = el('div', {class: `toast ${type === 'err' ? 'error' : ''}`, text: msg}); $('#toast-container').append(t); setTimeout(() => t.remove(), 3000); }
@@ -217,11 +250,11 @@ async function renderDashboard() {
       <div id="recent-devices"></div>
     </div>`;
   
-  const { data: devices } = await db.from('devices').select('*, codes(code, expires_at)').order('last_seen', {ascending: false}).limit(10);
+  const { data: devices } = await db.from('devices').select('*, codes(code, expires_at, configs)').order('last_seen', {ascending: false}).limit(10);
   const now = Date.now();
   $('#kpi-total').textContent = devices?.length || 0;
   $('#kpi-active').textContent = devices?.filter(d => d.last_seen && now-new Date(d.last_seen)<300000).length || 0;
-  $('#kpi-expired').textContent = devices?.filter(d => d.codes?.expires_at && new Date(d.codes.expires_at) < now).length || 0;
+  $('#kpi-expired').textContent = devices?.filter(d => isCodeExpired(d.codes)).length || 0;
   const list = $('#recent-devices');
   if(!devices || devices.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucune activité récente.</p>';
   list.innerHTML = devices.map(d => {
@@ -252,7 +285,7 @@ async function renderDevices() {
     if(filtered.length === 0) return list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:40px;">Aucun appareil trouvé.</p>';
     const now = Date.now();
     filtered.forEach(d => {
-      const isExpired = d.codes?.expires_at && new Date(d.codes.expires_at) < Date.now();
+      const isExpired = isCodeExpired(d.codes);
       const online = d.last_seen && now-new Date(d.last_seen)<300000;
       const configs = d.codes?.configs || [];
       const relatedConfig = configs.find(c => c.server_id === d.server_id) || configs[0];
@@ -346,20 +379,14 @@ window.deleteServer = async (id) => { if (!confirm('Supprimer ce serveur ?')) re
 // --- CLIENTS ---
 async function renderClients() {
   $('#page-content').innerHTML = `
-    <div class="page-header">
-      <div><h1>Gestion Clients</h1><p>Gérez les accès et configurations</p></div>
-      <button class="btn btn-primary" onclick="openCreateClientModal()">${ICONS.plus} Créer un client</button>
-    </div>
-    <div class="input-group" style="margin-bottom:24px;">
-      <input type="search" placeholder="Rechercher un client par nom, code..." id="search-client">
-    </div>
+    <div class="page-header"><div><h1>Gestion Clients</h1><p>Gérez les accès et configurations</p></div><button class="btn btn-primary" onclick="openCreateClientModal()">${ICONS.plus} Créer un client</button></div>
+    <div class="input-group" style="margin-bottom:24px;"><input type="search" placeholder="Rechercher un client par nom, code..." id="search-client"></div>
     <div class="card"><div class="card-header"><h3>Liste des clients & codes</h3></div><div id="codes-list"><p style="color:var(--text-muted);">Chargement...</p></div></div>`;
   let codesData = [];
   const load = async () => {
     let req = db.from('codes').select('*').order('created_at', {ascending: false}).limit(100);
     if (state.role === 'revendeur') req = req.eq('created_by', state.user.id);
-    const { data } = await req;
-    codesData = data || [];
+    const { data } = await req; codesData = data || [];
     const { data: servers } = await db.from('servers').select('id, nom, data');
     const drawList = (filter='') => {
       const list = $('#codes-list');
@@ -369,15 +396,12 @@ async function renderClients() {
       list.innerHTML = filtered.map(c => {
         const configs = c.configs || [];
         const configBadges = configs.map(cfg => { const srv = servers?.find(s => s.id === cfg.server_id); return `<span class="badge badge-blue">${srv?.nom || 'Serveur'} (${cfg.jours}j - ${cfg.quota_go ? cfg.quota_go+'Go' : '∞'})</span>`; }).join('');
-        // Ajout du badge "En pause" si is_paused est true
-        const pausedBadge = c.is_paused ? '<span class="badge badge-warning">En Pause</span>' : '';
         return `
         <div class="client-card">
           <div class="client-name">${c.nom || 'Client Anonyme'}</div>
           <div class="client-date">Créé le ${new Date(c.created_at).toLocaleDateString('fr-FR')}</div>
           <div class="client-badges">
             <span class="badge ${c.actif ? 'badge-success' : 'badge-danger'}">${c.actif ? 'Actif' : 'Bloqué'}</span>
-            ${pausedBadge}
             ${c.is_used ? `<span class="badge badge-danger">Utilisé</span>` : '<span class="badge badge-warning">Non utilisé</span>'}
             ${configBadges || '<span class="badge badge-warning">Aucune config</span>'}
           </div>
@@ -387,12 +411,6 @@ async function renderClients() {
           </div>
           <div class="item-actions" style="justify-content: flex-end;">
             ${c.is_used ? `<button class="btn btn-sm btn-glass" onclick="resetCode('${c.id}')">Réinitialiser</button>` : ''}
-            
-            <!-- BOUTON PAUSE AJOUTÉ ICI -->
-            <button class="btn btn-sm ${c.is_paused ? 'btn-primary' : 'btn-warning'}" onclick="togglePause('${c.id}', ${c.is_paused})">
-              ${c.is_paused ? 'Reprendre' : 'Pause'}
-            </button>
-
             <button class="btn btn-sm ${c.actif ? 'btn-danger' : 'btn-primary'}" onclick="toggleClientStatus('${c.id}', ${c.actif})">${c.actif ? 'Bloquer' : 'Débloquer'}</button>
             <button class="btn btn-sm btn-primary" onclick="openEditClient('${c.id}')">Modifier</button>
             <button class="btn btn-sm btn-danger" onclick="deleteCode('${c.id}')">Supprimer</button>
@@ -404,14 +422,6 @@ async function renderClients() {
   };
   window.deleteCode = async (id) => { if(!confirm("Supprimer ce client ?")) return; await db.from('codes').delete().eq('id', id); showToast('Client supprimé'); renderClients(); };
   window.toggleClientStatus = async (id, currentStatus) => { await db.from('codes').update({ actif: !currentStatus }).eq('id', id); showToast('Statut mis à jour'); renderClients(); };
-  
-  // NOUVELLE FONCTION PAUSE
-  window.togglePause = async (id, isPaused) => {
-    await db.from('codes').update({ is_paused: !isPaused }).eq('id', id);
-    showToast(isPaused ? 'Client en pause' : 'Client repris');
-    renderClients();
-  };
-  
   load();
 }
 
@@ -426,7 +436,7 @@ window.openCreateClientModal = async () => {
     document.querySelectorAll('#create-form .server-config-item').forEach(item => { const cb = item.querySelector('.new-srv-checkbox'); if(cb.checked) { const jours = +item.querySelector('.new-srv-jours').value || 30; const quota = item.querySelector('.new-srv-quota').value ? +item.querySelector('.new-srv-quota').value : null; const expiresAt = new Date(); expiresAt.setDate(expiresAt.getDate() + jours); configs.push({ server_id: +cb.value, jours, quota_go: quota, expires_at: expiresAt.toISOString() }); } });
     if(configs.length === 0) { btn.disabled = false; btn.textContent = 'Créer'; return showToast('Sélectionnez un serveur', 'err'); }
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const codeStr = 'TCH-' + [...crypto.getRandomValues(new Uint8Array(12))].map(n => abc[n%32]).join('');
-    const row = { code: codeStr, nom: document.getElementById('new-nom').value || null, configs: configs, cost: 1, created_by: state.user.id, is_paused: false };
+    const row = { code: codeStr, nom: document.getElementById('new-nom').value || null, configs: configs, cost: 1, created_by: state.user.id };
     const { error } = await db.from('codes').insert(row); btn.disabled = false; btn.textContent = 'Créer';
     if (error) return showToast(error.message, 'err');
     showToast('Client créé !'); document.getElementById('create-modal').remove(); renderClients();
@@ -443,7 +453,7 @@ window.openEditClient = async (codeId) => {
   document.getElementById('edit-form').onsubmit = async (e) => {
     e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Enregistrement...';
     const newConfigs = [];
-    document.querySelectorAll('#edit-form .server-config-item').forEach(item => { const cb = item.querySelector('.edit-srv-checkbox'); if(cb.checked) { const jours = +item.querySelector('.edit-srv-jours').value || 30; const quota = item.querySelector('.edit-srv-quota').value ? +item.querySelector('.edit-srv-quota').value : null; const expiresAt = new Date(); expiresAt.setDate(expiresAt.getDate() + jours); newConfigs.push({ server_id: +cb.value, jours, quota_go: quota, expires_at: expiresAt.toISOString() }); } });
+    document.querySelectorAll('#edit-form .server-config-item').forEach(item => { const cb = item.querySelector('.edit-srv-checkbox'); if(cb.checked) { const jours = +item.querySelector('.edit-srv-jours').value || 30; const quota = item.querySelector('.edit-srv-quota').value ? +item.querySelector('.edit-srv-quota').value : null; const prev = currentConfigs.find(c => String(c.server_id) === String(cb.value)); let expiresAt = new Date(); if (prev && Number(prev.jours) === jours && prev.expires_at) { expiresAt = new Date(prev.expires_at); } else { expiresAt.setDate(expiresAt.getDate() + jours); } newConfigs.push({ server_id: +cb.value, jours, quota_go: quota, expires_at: expiresAt.toISOString() }); } });
     if(newConfigs.length === 0) { btn.disabled = false; btn.textContent = 'Enregistrer'; return showToast('Sélectionnez un serveur', 'err'); }
     await db.from('codes').update({ nom: document.getElementById('edit-nom').value || null, configs: newConfigs }).eq('id', codeId);
     btn.disabled = false; btn.textContent = 'Enregistrer'; showToast('Modifié !'); document.getElementById('edit-modal').remove(); renderClients();
