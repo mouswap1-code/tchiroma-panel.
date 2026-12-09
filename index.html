@@ -66,7 +66,7 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 .item-info p { font-weight: 600; font-size: 14px; }
 .item-info small { color: var(--text-muted); font-size: 12px; display: block; margin-top: 4px; }
 .item-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-block; margin-right: 4px; }
+.badge { padding: 4px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; display: inline-block; margin-right: 4px; margin-bottom: 4px; }
 .badge-success { background: rgba(16, 185, 129, 0.1); color: var(--success); }
 .badge-danger { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
 .badge-warning { background: rgba(245, 158, 11, 0.1); color: #f59e0b; }
@@ -82,17 +82,21 @@ button { cursor: pointer; border: none; background: none; color: inherit; }
 .toast { background: var(--bg-card); color: var(--text); border: 1px solid var(--border); padding: 12px 16px; border-radius: 8px; font-size: 14px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); border-left: 4px solid var(--primary); }
 .toast.error { border-left-color: var(--danger); }
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; z-index: 10000; padding: 20px; }
-.modal-content { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 500px; padding: 24px; max-height: 90vh; overflow-y: auto; }
+.modal-content { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 600px; padding: 24px; max-height: 90vh; overflow-y: auto; }
 .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .modal-header h3 { font-size: 18px; }
 .modal-close { font-size: 20px; color: var(--text-muted); cursor: pointer; }
-.code-box { background: var(--bg); border: 1px dashed var(--border); padding: 12px; border-radius: 8px; font-family: monospace; font-size: 12px; color: var(--success); word-break: break-all; margin-top: 10px; }
 
-/* Custom Checkbox pour les serveurs */
-.checkbox-list { display: flex; flex-direction: column; gap: 8px; background: var(--bg); border: 1px solid var(--border); padding: 10px; border-radius: 8px; max-height: 150px; overflow-y: auto; }
-.checkbox-item { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 6px; cursor: pointer; }
-.checkbox-item:hover { background: var(--bg-hover); }
-.checkbox-item input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); cursor: pointer; }
+.server-config-item { display: flex; gap: 10px; align-items: center; background: var(--bg); border: 1px solid var(--border); padding: 10px; border-radius: 8px; margin-bottom: 10px; }
+.server-config-item .srv-check { flex: 1; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.server-config-item input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); }
+.server-config-item .config-inputs { display: flex; gap: 8px; flex: 2; }
+.server-config-item input[type="number"] { width: 70px; padding: 6px; font-size: 12px; background: var(--bg-card); }
+
+/* Styles pour la sélection multiple */
+.list-item.selectable { padding-left: 40px; position: relative; }
+.list-item input[type="checkbox"] { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+.bulk-actions { background: var(--primary); color: #fff; padding: 12px 20px; border-radius: 8px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 4px 12px rgba(14, 165, 233, 0.4); }
 </style>
 </head>
 <body>
@@ -162,13 +166,20 @@ async function renderDashboard() {
 async function renderDevices() {
   $('#page-content').innerHTML = `
     <div class="page-header"><h1>Appareils</h1><p>Validité et codes d'activation</p></div>
-    <div class="input-group" style="margin-bottom:20px;"><input type="search" placeholder="Rechercher..." id="search-device"></div>
+    <div class="card" style="margin-bottom:20px; border-left: 4px solid var(--primary);">
+      <h3>💡 À quoi sert cette page ?</h3>
+      <p style="color:var(--text-muted); font-size:13px; margin-top:8px;">
+        Chaque fois qu'un client entre son code dans l'application VPN, son téléphone s'enregistre ici. 
+        Vous pouvez voir qui est connecté, quand il l'a fait, et <b>bloquer</b> un appareil en cas de partage de compte.
+      </p>
+    </div>
+    <div class="input-group" style="margin-bottom:20px;"><input type="search" placeholder="Rechercher un appareil..." id="search-device"></div>
     <div id="devices-list"></div>`;
   const { data: devices } = await db.from('devices').select('*, codes(code, expires_at)').order('created_at', {ascending: false});
   const drawList = (filter='') => {
     const list = $('#devices-list'); list.innerHTML = '';
     const filtered = (devices||[]).filter(d => `${d.nom} ${d.device_id} ${d.codes?.code}`.toLowerCase().includes(filter.toLowerCase()));
-    if(filtered.length === 0) return list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:40px;">Aucun appareil trouvé.</p>';
+    if(filtered.length === 0) return list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:40px;">Aucun appareil trouvé pour le moment.</p>';
     filtered.forEach(d => {
       const isExpired = d.codes?.expires_at && new Date(d.codes.expires_at) < Date.now();
       const statusBadge = d.bloque ? '<span class="badge badge-danger">Bloqué</span>' : isExpired ? '<span class="badge badge-warning">Expiré</span>' : '<span class="badge badge-success">Actif</span>';
@@ -236,21 +247,19 @@ async function renderClients() {
       <form id="code-form">
         <div class="grid-2">
           <div class="input-group"><label>Nom du client (optionnel)</label><input id="code-nom" placeholder="Ex: Lamin"></div>
-          <div class="input-group"><label>Durée (jours)</label><input type="number" id="code-jours" value="30" required></div>
+          ${state.role === 'revendeur' ? `<div class="input-group"><label>Coût en crédits</label><input type="number" id="code-cost" value="1" min="0" required></div>` : ''}
         </div>
         <div class="input-group">
-          <label>Configurations VPN (Serveurs)</label>
-          <div id="code-servers-list" class="checkbox-list"></div>
-        </div>
-        <div class="grid-3">
-          <div class="input-group"><label>Quota (Go) (vide = illimité)</label><input type="number" id="code-quota" placeholder="Illimité"></div>
-          <div class="input-group"><label>Appareils max</label><input type="number" id="code-max" value="1" required></div>
-          <div class="input-group"><label>Coût en crédits</label><input type="number" id="code-cost" value="1" min="0" required></div>
+          <label>Attribuer des configurations (Serveurs, Quotas, Durées)</label>
+          <div id="code-servers-list"></div>
         </div>
         <button type="submit" class="btn btn-primary" id="code-btn">Créer le code client</button>
         <button type="button" class="btn" style="background:var(--bg-hover);" id="csv-btn">Export CSV</button>
       </form>
     </div>
+    
+    <div id="bulk-container"></div>
+
     <div class="card"><div class="card-header"><h3>Liste des clients & codes</h3></div><div id="codes-list"></div></div>`;
 
   const { data: servers } = await db.from('servers').select('id, nom, type, data');
@@ -258,82 +267,143 @@ async function renderClients() {
   if(servers) {
     servers.forEach(s => {
       serversListBox.innerHTML += `
-        <label class="checkbox-item">
-          <input type="checkbox" name="srv" value="${s.id}">
-          <span>${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})</span>
-        </label>`;
+        <div class="server-config-item">
+          <label class="srv-check">
+            <input type="checkbox" class="srv-checkbox" value="${s.id}" onchange="this.closest('.server-config-item').querySelector('.config-inputs').style.display = this.checked ? 'flex' : 'none'">
+            <span>${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})</span>
+          </label>
+          <div class="config-inputs" style="display:none;">
+            <input type="number" class="srv-jours" placeholder="Jours" value="30" title="Durée en jours">
+            <input type="number" class="srv-quota" placeholder="Go" title="Quota en Go (vide = illimité)">
+          </div>
+        </div>`;
     });
   } else {
     serversListBox.innerHTML = '<p style="color:var(--text-muted); padding:10px;">Aucun serveur configuré.</p>';
   }
 
   let codesData = [];
+  let selectedIds = new Set();
+
   const load = async () => {
     let req = db.from('codes').select('*').order('created_at', {ascending: false}).limit(100);
     if (state.role === 'revendeur') req = req.eq('created_by', state.user.id);
     const { data } = await req;
     codesData = data || [];
+    selectedIds.clear();
+    updateBulkBar();
+    drawList();
+  };
+
+  const drawList = () => {
     const list = $('#codes-list');
     if (codesData.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun code généré.</p>';
     
     list.innerHTML = codesData.map(c => {
-      // Gestion des serveurs multiples
-      const srvIds = c.server_ids || (c.server_id ? [c.server_id] : []);
-      const srvNames = srvIds.map(id => servers.find(s => s.id === id)?.nom).filter(Boolean);
+      const configs = c.configs || [];
+      const configBadges = configs.map(cfg => {
+        const srv = servers?.find(s => s.id === cfg.server_id);
+        return `<span class="badge badge-blue">${srv?.nom || 'Serveur'} (${cfg.jours}j - ${cfg.quota_go ? cfg.quota_go+'Go' : '∞'})</span>`;
+      }).join('');
       
       return `
-      <div class="list-item">
+      <div class="list-item selectable">
+        <input type="checkbox" class="code-select" value="${c.id}" ${selectedIds.has(c.id) ? 'checked' : ''} onchange="toggleSelect('${c.id}')">
         <div class="item-info">
           <p>${c.code}</p>
-          <small>Client: ${c.nom || 'Anonyme'} • ${c.jours}j</small>
+          <small>Client: ${c.nom || 'Anonyme'}</small>
           <div style="margin-top:6px;">
             <span class="badge ${c.actif ? 'badge-success' : 'badge-danger'}">${c.actif ? 'Actif' : 'Inactif'}</span>
             ${c.is_used ? `<span class="badge badge-danger">Utilisé</span>` : '<span class="badge badge-warning">Non utilisé</span>'}
-            <span class="badge badge-blue">${srvNames.length > 0 ? srvNames.join(', ') : 'Aucun serveur'}</span>
+            ${configBadges || '<span class="badge badge-warning">Aucune config</span>'}
           </div>
         </div>
         <div class="item-actions">
           <button class="btn btn-sm btn-primary" onclick="openEditClient('${c.id}')">Modifier</button>
           ${c.is_used ? `<button class="btn btn-sm" style="background:var(--bg-hover);" onclick="resetCode('${c.id}')">Réinitialiser</button>` : ''}
           <button class="btn btn-sm" style="background:var(--bg-hover);" onclick="copyCode('${c.code}')">Copier</button>
-          <button class="btn btn-sm btn-danger" onclick="toggleCode('${c.id}', ${c.actif})">${c.actif ? 'Désactiver' : 'Activer'}</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteCode('${c.id}')">Suppr.</button>
         </div>
       </div>`;
     }).join('');
   };
-  
+
+  window.toggleSelect = (id) => {
+    if(selectedIds.has(id)) selectedIds.delete(id);
+    else selectedIds.add(id);
+    updateBulkBar();
+  };
+
+  const updateBulkBar = () => {
+    const container = $('#bulk-container');
+    if(selectedIds.size > 0) {
+      container.innerHTML = `
+        <div class="bulk-actions">
+          <span><b>${selectedIds.size}</b> client(s) sélectionné(s)</span>
+          <button class="btn btn-sm" style="background:#fff; color:var(--danger);" onclick="deleteSelected()">Supprimer la sélection</button>
+        </div>`;
+    } else {
+      container.innerHTML = '';
+    }
+  };
+
+  window.deleteSelected = async () => {
+    if(!confirm(`Supprimer ${selectedIds.size} client(s) ? Cette action est irréversible.`)) return;
+    const ids = Array.from(selectedIds);
+    const { error } = await db.from('codes').delete().in('id', ids);
+    if(error) return showToast(error.message, 'err');
+    showToast(`${ids.length} client(s) supprimé(s)`);
+    load();
+  };
+
+  window.deleteCode = async (id) => {
+    if(!confirm("Supprimer définitivement ce client ?")) return;
+    const { error } = await db.from('codes').delete().eq('id', id);
+    if(error) return showToast(error.message, 'err');
+    showToast('Client supprimé'); load();
+  };
+
+  window.toggleServerInputs = (checkbox) => {
+    const inputs = checkbox.closest('.server-config-item').querySelector('.config-inputs');
+    inputs.style.display = checkbox.checked ? 'flex' : 'none';
+  };
+
   $('#code-form').onsubmit = async (e) => {
     e.preventDefault(); const btn = $('#code-btn'); btn.disabled = true;
-    const cost = +$('#code-cost').value;
-    if (state.role === 'revendeur' && state.credits < cost) { btn.disabled = false; return showToast('Crédits insuffisants !', 'err'); }
     
-    // Récupérer les serveurs cochés
-    const checkedServers = Array.from(document.querySelectorAll('input[name="srv"]:checked')).map(cb => +cb.value);
-    if(checkedServers.length === 0) { btn.disabled = false; return showToast('Sélectionnez au moins un serveur', 'err'); }
+    let cost = 1;
+    if (state.role === 'revendeur') {
+      cost = +$('#code-cost').value;
+      if (state.credits < cost) { btn.disabled = false; return showToast('Crédits insuffisants !', 'err'); }
+    }
+    
+    const configs = [];
+    document.querySelectorAll('.server-config-item').forEach(item => {
+      const cb = item.querySelector('.srv-checkbox');
+      if(cb.checked) {
+        const jours = +item.querySelector('.srv-jours').value || 30;
+        const quota = item.querySelector('.srv-quota').value ? +item.querySelector('.srv-quota').value : null;
+        const expiresAt = new Date(); expiresAt.setDate(expiresAt.getDate() + jours);
+        configs.push({ server_id: +cb.value, jours, quota_go: quota, expires_at: expiresAt.toISOString() });
+      }
+    });
+    
+    if(configs.length === 0) { btn.disabled = false; return showToast('Sélectionnez au moins un serveur', 'err'); }
 
-    const jours = +$('#code-jours').value;
-    const quota = $('#code-quota').value ? +$('#code-quota').value : null;
-    const max = +$('#code-max').value;
-    const expiresAt = new Date(); expiresAt.setDate(expiresAt.getDate() + jours);
-    const token = 'TKN-' + Math.random().toString(36).substring(2, 15).toUpperCase();
     const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const codeStr = 'TCH-' + [...crypto.getRandomValues(new Uint8Array(12))].map(n => abc[n%32]).join('');
 
-    // On enregistre la liste des serveurs dans server_ids (jsonb)
-    const row = { 
-      code: codeStr, nom: $('#code-nom').value || null, jours, quota_go: quota, max_appareils: max, 
-      server_id: checkedServers[0], // On garde le premier pour compatibilité
-      server_ids: checkedServers,   // La liste complète
-      expires_at: expiresAt.toISOString(), token, cost, created_by: state.user.id 
-    };
+    const row = { code: codeStr, nom: $('#code-nom').value || null, configs: configs, cost, created_by: state.user.id };
     
     const { error } = await db.from('codes').insert(row);
     btn.disabled = false; if (error) return showToast(error.message, 'err');
+    
     if (state.role === 'revendeur') { state.credits -= cost; await db.from('admins').update({ credits: state.credits }).eq('user_id', state.user.id); }
+    
     showToast('Client créé avec succès !'); $('#code-nom').value = ''; load();
   };
   
-  $('#csv-btn').onclick = () => { const csv = "Code,Nom,Jours,Actif\n" + codesData.map(c => `${c.code},${c.nom || ''},${c.jours},${c.actif}`).join("\n"); const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); const a = document.createElement('a'); a.href = url; a.download = 'codes.csv'; a.click(); URL.revokeObjectURL(url); };
+  $('#csv-btn').onclick = () => { const csv = "Code,Nom,Actif\n" + codesData.map(c => `${c.code},${c.nom || ''},${c.actif}`).join("\n"); const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); const a = document.createElement('a'); a.href = url; a.download = 'codes.csv'; a.click(); URL.revokeObjectURL(url); };
   load();
 }
 
@@ -342,8 +412,27 @@ window.openEditClient = async (codeId) => {
   const { data: code } = await db.from('codes').select('*').eq('id', codeId).single();
   const { data: servers } = await db.from('servers').select('id, nom, type, data');
   
-  // Récupérer les serveurs actuels
-  const currentServerIds = code.server_ids || (code.server_id ? [code.server_id] : []);
+  const currentConfigs = code.configs || [];
+
+  let serversHtml = '';
+  servers.forEach(s => {
+    const existing = currentConfigs.find(cfg => cfg.server_id === s.id);
+    const isChecked = !!existing;
+    const jours = existing ? existing.jours : 30;
+    const quota = existing ? existing.quota_go : '';
+    
+    serversHtml += `
+      <div class="server-config-item">
+        <label class="srv-check">
+          <input type="checkbox" class="edit-srv-checkbox" value="${s.id}" ${isChecked ? 'checked' : ''} onchange="this.closest('.server-config-item').querySelector('.config-inputs').style.display = this.checked ? 'flex' : 'none'">
+          <span>${s.data?.Flag || ''} ${s.nom}</span>
+        </label>
+        <div class="config-inputs" style="display:${isChecked ? 'flex' : 'none'};">
+          <input type="number" class="edit-srv-jours" placeholder="Jours" value="${jours}" title="Durée">
+          <input type="number" class="edit-srv-quota" placeholder="Go" value="${quota || ''}" title="Quota">
+        </div>
+      </div>`;
+  });
 
   document.getElementById('modal-container').innerHTML = `
     <div class="modal-overlay" id="edit-modal">
@@ -351,28 +440,8 @@ window.openEditClient = async (codeId) => {
         <div class="modal-header"><h3>Modifier le client</h3><span class="modal-close" onclick="document.getElementById('edit-modal').remove()">✕</span></div>
         <form id="edit-form">
           <input type="hidden" id="edit-id" value="${code.id}">
-          <div class="grid-2">
-            <div class="input-group"><label>Nom du client</label><input id="edit-nom" value="${code.nom || ''}"></div>
-            <div class="input-group"><label>Durée totale (jours)</label><input type="number" id="edit-jours" value="${code.jours}" required></div>
-          </div>
-          
-          <div class="input-group">
-            <label>Configurations VPN (Serveurs)</label>
-            <div class="checkbox-list">
-              ${servers.map(s => `
-                <label class="checkbox-item">
-                  <input type="checkbox" name="edit-srv" value="${s.id}" ${currentServerIds.includes(s.id) ? 'checked' : ''}>
-                  <span>${s.data?.Flag || ''} ${s.nom} (${s.type.toUpperCase()})</span>
-                </label>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="grid-2">
-            <div class="input-group"><label>Quota (Go)</label><input type="number" id="edit-quota" value="${code.quota_go || ''}" placeholder="Illimité"></div>
-            <div class="input-group"><label>Appareils max</label><input type="number" id="edit-max" value="${code.max_appareils}" required></div>
-            <div class="input-group"><label>Date d'expiration</label><input type="date" id="edit-expires" value="${code.expires_at ? code.expires_at.split('T')[0] : ''}" required></div>
-          </div>
+          <div class="input-group"><label>Nom du client</label><input id="edit-nom" value="${code.nom || ''}"></div>
+          <div class="input-group"><label>Configurations VPN</label><div>${serversHtml}</div></div>
           <button type="submit" class="btn btn-primary" style="width:100%; margin-top:10px;">Enregistrer les modifications</button>
         </form>
       </div>
@@ -380,22 +449,18 @@ window.openEditClient = async (codeId) => {
 
   document.getElementById('edit-form').onsubmit = async (e) => {
     e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Enregistrement...';
-    
-    const checkedServers = Array.from(document.querySelectorAll('input[name="edit-srv"]:checked')).map(cb => +cb.value);
-    if(checkedServers.length === 0) { btn.disabled = false; btn.textContent = 'Enregistrer les modifications'; return showToast('Sélectionnez au moins un serveur', 'err'); }
-
-    const newExpires = new Date(document.getElementById('edit-expires').value).toISOString();
-    
-    const { error } = await db.from('codes').update({
-      nom: document.getElementById('edit-nom').value || null,
-      jours: +document.getElementById('edit-jours').value,
-      server_id: checkedServers[0], 
-      server_ids: checkedServers,
-      quota_go: document.getElementById('edit-quota').value ? +document.getElementById('edit-quota').value : null,
-      max_appareils: +document.getElementById('edit-max').value,
-      expires_at: newExpires
-    }).eq('id', codeId);
-    
+    const newConfigs = [];
+    document.querySelectorAll('#edit-form .server-config-item').forEach(item => {
+      const cb = item.querySelector('.edit-srv-checkbox');
+      if(cb.checked) {
+        const jours = +item.querySelector('.edit-srv-jours').value || 30;
+        const quota = item.querySelector('.edit-srv-quota').value ? +item.querySelector('.edit-srv-quota').value : null;
+        const expiresAt = new Date(); expiresAt.setDate(expiresAt.getDate() + jours);
+        newConfigs.push({ server_id: +cb.value, jours, quota_go: quota, expires_at: expiresAt.toISOString() });
+      }
+    });
+    if(newConfigs.length === 0) { btn.disabled = false; btn.textContent = 'Enregistrer les modifications'; return showToast('Sélectionnez au moins un serveur', 'err'); }
+    const { error } = await db.from('codes').update({ nom: document.getElementById('edit-nom').value || null, configs: newConfigs }).eq('id', codeId);
     btn.disabled = false; btn.textContent = 'Enregistrer les modifications';
     if (error) return showToast(error.message, 'err');
     showToast('Client modifié avec succès !'); document.getElementById('edit-modal').remove(); renderClients();
@@ -403,7 +468,6 @@ window.openEditClient = async (codeId) => {
 };
 
 window.copyCode = (code) => { navigator.clipboard.writeText(code); showToast('Copié !'); };
-window.toggleCode = async (id, actif) => { await db.from('codes').update({ actif: !actif }).eq('id', id); showToast('Statut mis à jour'); renderClients(); };
 window.resetCode = async (id) => { if(!confirm("Réinitialiser ce code ?")) return; await db.from('codes').update({ is_used: false, device_activated_id: null }).eq('id', id); showToast('Code réinitialisé'); renderClients(); };
 
 // --- ADMIN ---
