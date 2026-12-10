@@ -211,6 +211,9 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 <script>
 const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
 const state = { user: null, role: null, credits: 0, currentPage: 'dashboard', realtimeSub: null };
+const isDeviceExpired = (d) => !!d && !!d.expires_at && new Date(d.expires_at) < Date.now();
+const fmtGo = (g) => { g = Number(g) || 0; return g < 1 ? `${Math.round(g * 1024)} Mo` : `${g.toFixed(g >= 10 ? 1 : 2)} Go`; };
+const fmtDate = (v) => v ? new Date(v).toLocaleDateString('fr-FR') : '';
 const isCodeExpired = (c) => !!c && ((c.expires_at && new Date(c.expires_at) < Date.now()) || ((c.configs || []).length > 0 && (c.configs || []).every(g => g.expires_at && new Date(g.expires_at) < Date.now())));
 
 const $ = (s, r=document) => r.querySelector(s);
@@ -254,7 +257,7 @@ async function renderDashboard() {
   const now = Date.now();
   $('#kpi-total').textContent = devices?.length || 0;
   $('#kpi-active').textContent = devices?.filter(d => d.last_seen && now-new Date(d.last_seen)<300000).length || 0;
-  $('#kpi-expired').textContent = devices?.filter(d => isCodeExpired(d.codes)).length || 0;
+  $('#kpi-expired').textContent = devices?.filter(d => isCodeExpired(d.codes) || isDeviceExpired(d)).length || 0;
   const list = $('#recent-devices');
   if(!devices || devices.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucune activité récente.</p>';
   list.innerHTML = devices.map(d => {
@@ -275,33 +278,63 @@ async function renderDevices() {
     <div id="devices-list"></div>`;
 
   let devicesData = [];
+  let serverNames = {};
   const loadDevices = async () => {
-    const { data } = await db.from('devices').select('*, codes(code, expires_at, configs)').order('last_seen', {ascending: false});
-    devicesData = data || []; drawList();
+    const [{ data }, { data: srv }] = await Promise.all([
+      db.from('devices').select('*, codes(code, expires_at, configs)').order('last_seen', {ascending: false}),
+      db.from('servers').select('id, nom')
+    ]);
+    serverNames = Object.fromEntries((srv || []).map(x => [String(x.id), x.nom]));
+    devicesData = data || []; drawList($('#search-device')?.value || '');
   };
+  window.reloadDevices = loadDevices;
   const drawList = (filter='') => {
     const list = $('#devices-list'); list.innerHTML = '';
     const filtered = devicesData.filter(d => `${d.nom} ${d.device_id} ${d.codes?.code}`.toLowerCase().includes(filter.toLowerCase()));
     if(filtered.length === 0) return list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:40px;">Aucun appareil trouvé.</p>';
     const now = Date.now();
     filtered.forEach(d => {
-      const isExpired = isCodeExpired(d.codes);
+      const codeExpired = isCodeExpired(d.codes);
+      const devExpired = isDeviceExpired(d);
       const online = d.last_seen && now-new Date(d.last_seen)<300000;
       const configs = d.codes?.configs || [];
-      const relatedConfig = configs.find(c => c.server_id === d.server_id) || configs[0];
-      const quotaLimit = relatedConfig?.quota_go || 0;
-      const used = d.data_used_gb || 0;
-      const percent = quotaLimit > 0 ? Math.min(100, (used / quotaLimit) * 100) : 0;
-      const statusBadge = d.bloque ? '<span class="badge badge-danger">Bloqué</span>' : isExpired ? '<span class="badge badge-warning">Expiré</span>' : '<span class="badge badge-success">Actif</span>';
+      const usage = d.server_usage || {};
+      const statusBadge = d.bloque ? '<span class="badge badge-danger">Bloqué</span>'
+        : devExpired ? '<span class="badge badge-warning">Appareil expiré</span>'
+        : codeExpired ? '<span class="badge badge-warning">Code expiré</span>'
+        : '<span class="badge badge-success">Actif</span>';
+      const expLine = d.expires_at
+        ? `<span style="color:${devExpired ? '#f59e0b' : 'var(--text-muted)'};">Expiration appareil : <b>${fmtDate(d.expires_at)}</b></span>`
+        : '<span style="color:var(--text-muted);">Expiration appareil : <b>illimitée</b></span>';
+      const bars = configs.map(cfg => {
+        const sid = String(cfg.server_id);
+        const used = Number(usage[sid]) || 0;
+        const quota = Number(cfg.quota_go) || 0;
+        const pct = quota > 0 ? Math.min(100, used / quota * 100) : 0;
+        const full = quota > 0 && used >= quota;
+        const cfgExp = cfg.expires_at && new Date(cfg.expires_at) < Date.now();
+        const color = (full || cfgExp) ? '#ef4444' : pct >= 70 ? '#f59e0b' : '';
+        return `<div style="margin-top:10px;">
+            <div style="display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--text-muted);">
+              <span>${serverNames[sid] || 'Serveur ' + sid}${cfgExp ? ' · <span style="color:#ef4444;">expiré</span>' : ''}</span>
+              <span>${fmtGo(used)}${quota > 0 ? ` / ${fmtGo(quota)}` : ' · illimité'}${full ? ' · <span style="color:#ef4444;">épuisé</span>' : ''}</span>
+            </div>
+            ${quota > 0 ? `<div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${color ? 'background:' + color + ';' : ''}"></div></div>` : ''}
+          </div>`;
+      }).join('');
       list.innerHTML += `
         <div class="list-item">
-          <div class="item-info">
+          <div class="item-info" style="flex:1; min-width:0;">
             <p>${d.nom || 'Sans nom'}</p>
             <small>ID: ${d.device_id} • Code: ${d.codes?.code || 'Aucun'}</small>
             <div style="margin-top:8px;">${statusBadge}<span class="badge ${online ? 'badge-success' : 'badge-danger'}">${online ? 'En ligne' : 'Hors ligne'}</span></div>
-            <div style="margin-top:12px; display:flex; align-items:center; gap:10px;"><span style="font-size:12px; color:var(--text-muted);">${used.toFixed(2)} Go ${quotaLimit > 0 ? `/ ${quotaLimit} Go` : ''}</span>${quotaLimit > 0 ? `<div class="progress-bar"><div class="progress-fill" style="width: ${percent}%;"></div></div>` : ''}</div>
+            <div style="margin-top:10px; font-size:12px;">${expLine} • Total : <b>${fmtGo(d.data_used_gb)}</b></div>
+            ${bars}
           </div>
-          <div class="item-actions"><button class="btn btn-sm btn-danger" onclick="toggleBlock('${d.id}', ${d.bloque})">${d.bloque ? 'Débloquer' : 'Bloquer'}</button></div>
+          <div class="item-actions" style="display:flex; flex-direction:column; gap:8px;">
+            <button class="btn btn-sm" onclick="editDeviceExpiry('${d.id}', '${d.expires_at || ''}')">Expiration</button>
+            <button class="btn btn-sm btn-danger" onclick="toggleBlock('${d.id}', ${d.bloque})">${d.bloque ? 'Débloquer' : 'Bloquer'}</button>
+          </div>
         </div>`;
     });
   };
@@ -313,6 +346,29 @@ async function renderDevices() {
   $('#search-device').oninput = (e) => drawList(e.target.value);
   loadDevices();
 }
+window.editDeviceExpiry = (id, current) => {
+  const toInput = (v) => { const x = new Date(v); return isNaN(x) ? '' : new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const plus = (days) => { const x = new Date(); x.setDate(x.getDate() + days); return toInput(x); };
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="exp-modal"><div class="modal-content"><div class="modal-header"><h3>Expiration de l'appareil</h3><button class="modal-close" onclick="document.getElementById('exp-modal').remove()">✕</button></div>
+    <p style="color:var(--text-muted); font-size:13px; margin-bottom:14px;">Après cette date, l'appareil ne peut plus se connecter, quel que soit le quota restant sur ses serveurs.</p>
+    <div class="input-group"><label>Date d'expiration</label><input type="date" id="dev-exp" value="${current ? toInput(current) : ''}"></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
+      <button type="button" class="btn btn-sm" onclick="document.getElementById('dev-exp').value='${plus(7)}'">+7 jours</button>
+      <button type="button" class="btn btn-sm" onclick="document.getElementById('dev-exp').value='${plus(30)}'">+30 jours</button>
+      <button type="button" class="btn btn-sm" onclick="document.getElementById('dev-exp').value='${plus(90)}'">+90 jours</button>
+      <button type="button" class="btn btn-sm" onclick="document.getElementById('dev-exp').value=''">Illimitée</button>
+    </div>
+    <button class="btn btn-primary" style="width:100%;" id="dev-exp-save">Enregistrer</button></div></div>`;
+  document.getElementById('dev-exp-save').onclick = async () => {
+    const v = document.getElementById('dev-exp').value;
+    const iso = v ? new Date(v + 'T23:59:59').toISOString() : null;
+    const { error } = await db.from('devices').update({ expires_at: iso }).eq('id', id);
+    if (error) return showToast('Erreur : ' + error.message, 'err');
+    showToast(iso ? 'Expiration enregistrée' : 'Expiration retirée');
+    document.getElementById('exp-modal').remove();
+    if (window.reloadDevices) window.reloadDevices();
+  };
+};
 window.toggleBlock = async (id, currentStatus) => { await db.from('devices').update({ bloque: !currentStatus }).eq('id', id); showToast('Statut mis à jour !'); };
 
 // --- CONFIGS VPN ---
