@@ -464,6 +464,7 @@ async function renderClients() {
           <div class="code-row">
             <span class="code-text">${c.code}</span>
             <button class="btn-icon" onclick="copyCode('${c.code}')" title="Copier le code">${ICONS.copy}</button>
+            <button class="btn btn-sm btn-glass" onclick="offlineKey('${c.id}', '${c.code}')" title="Clé d'activation sans internet">Clé hors ligne</button>
           </div>
           <div class="item-actions" style="justify-content: flex-end;">
             ${c.is_used ? `<button class="btn btn-sm btn-glass" onclick="resetCode('${c.id}')">Réinitialiser</button>` : ''}
@@ -513,6 +514,24 @@ window.openEditClient = async (codeId) => {
     if(newConfigs.length === 0) { btn.disabled = false; btn.textContent = 'Enregistrer'; return showToast('Sélectionnez un serveur', 'err'); }
     await db.from('codes').update({ nom: document.getElementById('edit-nom').value || null, configs: newConfigs }).eq('id', codeId);
     btn.disabled = false; btn.textContent = 'Enregistrer'; showToast('Modifié !'); document.getElementById('edit-modal').remove(); renderClients();
+  };
+};
+window.offlineKey = async (id, code) => {
+  showToast('Génération de la clé...');
+  const { data, error } = await db.rpc('panel_offline_key', { p_code_id: id });
+  if (error) return showToast('Erreur : ' + error.message + ' (exécutez supabase_5_cle_hors_ligne.sql)', 'err');
+  const key = String(data || '');
+  const msg = `Votre code KAMER VPN : ${code}\n\nPas de forfait internet ? Copiez cette clé et collez-la dans l'application (champ du code) :\n\n${key}`;
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="key-modal"><div class="modal-content"><div class="modal-header"><h3>Clé hors ligne · ${code}</h3><button class="modal-close" onclick="document.getElementById('key-modal').remove()">✕</button></div>
+    <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Le client colle cette clé dans l'application, à la place du code : elle s'active <b>sans internet</b>. À la première connexion VPN, l'application confirme le code auprès du panel (s'il a déjà été utilisé ailleurs, l'accès est retiré). La clé reste valable <b>7 jours</b>.</p>
+    <textarea id="key-text" readonly style="width:100%; height:130px; font-family:monospace; font-size:11px; word-break:break-all; padding:10px; border-radius:12px; background:rgba(0,0,0,.25); color:inherit; border:1px solid rgba(255,255,255,.12);">${key}</textarea>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
+      <button class="btn btn-primary" id="key-copy" style="flex:1;">Copier la clé</button>
+      <a class="btn btn-glass" style="flex:1; text-align:center;" target="_blank" href="https://wa.me/?text=${encodeURIComponent(msg)}">Envoyer par WhatsApp</a>
+    </div></div></div>`;
+  document.getElementById('key-copy').onclick = async () => {
+    try { await navigator.clipboard.writeText(key); } catch (e) { const t = document.getElementById('key-text'); t.select(); document.execCommand('copy'); }
+    showToast('Clé copiée !');
   };
 };
 window.copyCode = (code) => { navigator.clipboard.writeText(code); showToast('Code copié !'); };
