@@ -145,6 +145,17 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 .badge-success { background: rgba(31, 191, 122, 0.14); color: var(--success); border: 1px solid rgba(61, 220, 151, 0.3); }
 .badge-danger { background: rgba(229, 72, 77, 0.18); color: var(--danger); border: 1px solid rgba(239, 68, 68, 0.3); }
 .badge-warning { background: rgba(240, 163, 94, 0.15); color: var(--warning); border: 1px solid rgba(240, 163, 94, 0.3); }
+.test-card { border-color: rgba(226, 176, 79, 0.45) !important; background: linear-gradient(160deg, rgba(226, 176, 79, 0.10), rgba(30, 25, 19, 0.85) 60%) !important; }
+.test-meter { margin: 10px 0 12px; }
+.test-meter .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+.test-meter .row b { color: var(--gold-text); font-family: 'Space Grotesk', sans-serif; font-size: 14px; }
+.tester { padding: 12px 14px; border: 1px solid var(--glass-border); border-radius: 14px; margin-bottom: 10px; background: rgba(0,0,0,0.18); }
+.tester .top { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+.tester small { color: var(--text-muted); font-size: 12px; line-height: 1.6; }
+.opt-row { display: flex; gap: 10px; }
+.opt-row > * { flex: 1; }
+.check-line { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); cursor: pointer; }
+.check-line input { width: 18px; height: 18px; accent-color: var(--primary); }
 .badge-blue { background: rgba(226, 176, 79, 0.15); color: var(--primary); border: 1px solid rgba(226, 176, 79, 0.3); }
 
 /* === CLIENT CARD === */
@@ -258,6 +269,11 @@ $('#open-sidebar').onclick = () => $('#sidebar').classList.add('open');
 $('#sidebar').onclick = (e) => { if (e.target === $('#sidebar')) $('#sidebar').classList.remove('open'); };
 
 // --- DASHBOARD ---
+// Nom affiché d'un appareil : le nom du client (celui du code dans « Gestion Clients »),
+// puis le modèle du téléphone envoyé par l'application.
+const kvGenericName = (n) => !n || /tchiroma client|appareil mobile|^android$/i.test(String(n).trim());
+const kvClientName = (d) => (d.codes && d.codes.nom) ? d.codes.nom : 'Client sans nom';
+const kvPhoneName = (d) => kvGenericName(d.nom) ? 'Téléphone Android' : d.nom;
 async function renderDashboard() {
   $('#page-content').innerHTML = `
     <div class="page-header"><h1>Tableau de bord</h1><p>Vue d'ensemble de votre réseau</p></div>
@@ -271,7 +287,7 @@ async function renderDashboard() {
       <div id="recent-devices"></div>
     </div>`;
   
-  const { data: devices } = await db.from('devices').select('*, codes(code, expires_at, configs)').order('last_seen', {ascending: false}).limit(10);
+  const { data: devices } = await db.from('devices').select('*, codes(code, nom, expires_at, configs, is_test)').order('last_seen', {ascending: false}).limit(10);
   const now = Date.now();
   $('#kpi-total').textContent = devices?.length || 0;
   $('#kpi-active').textContent = devices?.filter(d => d.last_seen && now-new Date(d.last_seen)<300000).length || 0;
@@ -280,7 +296,7 @@ async function renderDashboard() {
   if(!devices || devices.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucune activité récente.</p>';
   list.innerHTML = devices.map(d => {
     const online = d.last_seen && now-new Date(d.last_seen)<300000;
-    return `<div class="list-item"><div class="item-info"><p>${d.nom || 'Sans nom'}</p><small>ID: ${d.device_id} • Code: ${d.codes?.code || 'Aucun'}</small><div style="margin-top:8px;"><span class="badge ${online ? 'badge-success' : 'badge-danger'}">${online ? 'En ligne' : 'Hors ligne'}</span></div></div></div>`;
+    return `<div class="list-item"><div class="item-info"><p>${kvClientName(d)}</p><small>📱 ${kvPhoneName(d)}<br>ID: ${d.device_id} • Code: ${d.codes?.code || 'Aucun'}</small><div style="margin-top:8px;"><span class="badge ${online ? 'badge-success' : 'badge-danger'}">${online ? 'En ligne' : 'Hors ligne'}</span></div></div></div>`;
   }).join('');
 }
 
@@ -299,7 +315,7 @@ async function renderDevices() {
   let serverNames = {};
   const loadDevices = async () => {
     const [{ data }, { data: srv }] = await Promise.all([
-      db.from('devices').select('*, codes(code, expires_at, configs)').order('last_seen', {ascending: false}),
+      db.from('devices').select('*, codes(code, nom, expires_at, configs, is_test)').order('last_seen', {ascending: false}),
       db.from('servers').select('id, nom')
     ]);
     serverNames = Object.fromEntries((srv || []).map(x => [String(x.id), x.nom]));
@@ -308,7 +324,7 @@ async function renderDevices() {
   window.reloadDevices = loadDevices;
   const drawList = (filter='') => {
     const list = $('#devices-list'); list.innerHTML = '';
-    const filtered = devicesData.filter(d => `${d.nom} ${d.device_id} ${d.codes?.code}`.toLowerCase().includes(filter.toLowerCase()));
+    const filtered = devicesData.filter(d => `${d.nom} ${d.codes?.nom || ''} ${d.device_id} ${d.codes?.code}`.toLowerCase().includes(filter.toLowerCase()));
     if(filtered.length === 0) return list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:40px;">Aucun appareil trouvé.</p>';
     const now = Date.now();
     filtered.forEach(d => {
@@ -321,8 +337,9 @@ async function renderDevices() {
         : devExpired ? '<span class="badge badge-warning">Appareil expiré</span>'
         : codeExpired ? '<span class="badge badge-warning">Code expiré</span>'
         : '<span class="badge badge-success">Actif</span>';
+      const isTrial = !!(d.codes && d.codes.is_test);
       const expLine = d.expires_at
-        ? `<span style="color:${devExpired ? '#F0A35E' : 'var(--text-muted)'};">Expiration appareil : <b>${fmtDate(d.expires_at)}</b></span>`
+        ? `<span style="color:${devExpired ? '#F0A35E' : 'var(--text-muted)'};">${isTrial ? 'Fin de l\'essai' : 'Expiration appareil'} : <b>${isTrial ? new Date(d.expires_at).toLocaleString('fr-FR', {day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'}) : fmtDate(d.expires_at)}</b></span>`
         : '<span style="color:var(--text-muted);">Expiration appareil : <b>illimitée</b></span>';
       const bars = configs.map(cfg => {
         const sid = String(cfg.server_id);
@@ -343,9 +360,9 @@ async function renderDevices() {
       list.innerHTML += `
         <div class="list-item">
           <div class="item-info" style="flex:1; min-width:0;">
-            <p>${d.nom || 'Sans nom'}</p>
-            <small>ID: ${d.device_id} • Code: ${d.codes?.code || 'Aucun'}</small>
-            <div style="margin-top:8px;">${statusBadge}<span class="badge ${online ? 'badge-success' : 'badge-danger'}">${online ? 'En ligne' : 'Hors ligne'}</span></div>
+            <p>${kvClientName(d)}</p>
+            <small>📱 ${kvPhoneName(d)}<br>ID: ${d.device_id} • Code: ${d.codes?.code || 'Aucun'}</small>
+            <div style="margin-top:8px;">${isTrial ? '<span class="badge badge-blue">🎁 Essai</span>' : ''}${statusBadge}<span class="badge ${online ? 'badge-success' : 'badge-danger'}">${online ? 'En ligne' : 'Hors ligne'}</span></div>
             <div style="margin-top:10px; font-size:12px;">${expLine} • Total : <b>${fmtGo(d.data_used_gb)}</b></div>
             ${bars}
           </div>
@@ -453,8 +470,8 @@ window.deleteServer = async (id) => { if (!confirm('Supprimer ce serveur ?')) re
 // --- CLIENTS ---
 async function renderClients() {
   $('#page-content').innerHTML = `
-    <div class="page-header"><div><h1>Gestion Clients</h1><p>Gérez les accès et configurations</p></div><button class="btn btn-primary" onclick="openCreateClientModal()">${ICONS.plus} Créer un client</button></div>
-    <div class="input-group" style="margin-bottom:24px;"><input type="search" placeholder="Rechercher un client par nom, code..." id="search-client"></div>
+    <div class="page-header"><div><h1>Gestion Clients</h1><p>Gérez les accès et configurations</p></div><div style="display:flex; gap:10px; flex-wrap:wrap;"><button class="btn btn-glass" onclick="openTestCodeModal()">🎁 Code test</button><button class="btn btn-primary" onclick="openCreateClientModal()">${ICONS.plus} Créer un client</button></div></div>
+    <div class="opt-row" style="margin-bottom:24px;"><div class="input-group" style="margin:0; flex:2;"><input type="search" placeholder="Rechercher un client par nom, code..." id="search-client"></div><div class="input-group" style="margin:0;"><select id="filter-type"><option value="all">Tous</option><option value="client">Clients</option><option value="test">Codes test</option></select></div></div>
     <div class="card"><div class="card-header"><h3>Liste des clients & codes</h3></div><div id="codes-list"><p style="color:var(--text-muted);">Chargement...</p></div></div>`;
   let codesData = [];
   const load = async () => {
@@ -462,13 +479,18 @@ async function renderClients() {
     if (state.role === 'revendeur') req = req.eq('created_by', state.user.id);
     const { data } = await req; codesData = data || [];
     const { data: servers } = await db.from('servers').select('id, nom, data');
+    let testCounts = {};
+    try { const r = await db.rpc('panel_test_counts'); testCounts = r.data || {}; } catch (e) {}
+    window.__kvCodes = codesData;
     const drawList = (filter='') => {
       const list = $('#codes-list');
       if (codesData.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun client enregistré.</p>';
-      const filtered = codesData.filter(c => `${c.code} ${c.nom || ''} ${c.device_activated_id || ''}`.toLowerCase().includes(filter.toLowerCase()));
+      const kind = ($('#filter-type') || {}).value || 'all';
+      const filtered = codesData.filter(c => (kind === 'all' || (kind === 'test') === !!c.is_test) && `${c.code} ${c.nom || ''} ${c.device_activated_id || ''}`.toLowerCase().includes(filter.toLowerCase()));
       if (filtered.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun client ne correspond à votre recherche.</p>';
       list.innerHTML = filtered.map(c => {
         const configs = c.configs || [];
+        if (c.is_test) return kvTestCard(c, servers || [], testCounts[c.id] || 0);
         const configBadges = configs.map(cfg => { const srv = servers?.find(s => s.id === cfg.server_id); return `<span class="badge badge-blue">${srv?.nom || 'Serveur'} (${cfg.jours}j - ${cfg.quota_go ? cfg.quota_go+'Go' : '∞'})</span>`; }).join('');
         return `
         <div class="client-card">
@@ -493,12 +515,169 @@ async function renderClients() {
         </div>`;
       }).join('');
     };
-    $('#search-client').oninput = (e) => drawList(e.target.value); drawList();
+    $('#search-client').oninput = (e) => drawList(e.target.value);
+    $('#filter-type').onchange = () => drawList($('#search-client').value); drawList();
   };
   window.deleteCode = async (id) => { if(!confirm("Supprimer ce client ?")) return; await db.from('codes').delete().eq('id', id); showToast('Client supprimé'); renderClients(); };
   window.toggleClientStatus = async (id, currentStatus) => { await db.from('codes').update({ actif: !currentStatus }).eq('id', id); showToast('Statut mis à jour'); renderClients(); };
   load();
 }
+
+// ===================== CODES TEST (essai gratuit partagé) =====================
+const kvEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const kvDur = (h) => { h = +h || 0; if (!h) return 'sans limite'; if (h % 24 === 0) { const j = h / 24; return j + (j > 1 ? ' jours' : ' jour'); } return h + ' h'; };
+const kvGoTxt = (g) => { g = +g || 0; if (!g) return 'illimité'; return g < 1 ? Math.round(g * 1024) + ' Mo' : (Math.round(g * 100) / 100).toString().replace('.', ',') + ' Go'; };
+const kvDateTime = (d) => d ? new Date(d).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const kvLocalInput = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
+
+function kvTestCard(c, servers, used) {
+  const max = +c.max_devices || 0;
+  const ended = c.expires_at && new Date(c.expires_at) < new Date();
+  const full = max > 0 && used >= max;
+  const pct = max > 0 ? Math.min(100, Math.round(used * 100 / max)) : 0;
+  const state = !c.actif ? '<span class="badge badge-danger">Bloqué</span>'
+    : ended ? '<span class="badge badge-danger">Terminé</span>'
+    : full ? '<span class="badge badge-warning">Complet</span>'
+    : '<span class="badge badge-success">En cours</span>';
+  const srv = (c.configs || []).map(cfg => { const s = servers.find(x => String(x.id) === String(cfg.server_id)); return `<span class="badge badge-blue">${kvEsc(s?.nom || 'Serveur')}</span>`; }).join('');
+  return `
+  <div class="client-card test-card">
+    <div class="client-name">🎁 ${kvEsc(c.nom || 'Code test')}</div>
+    <div class="client-date">Créé le ${new Date(c.created_at).toLocaleDateString('fr-FR')} · Fin du code : <b>${c.expires_at ? kvDateTime(c.expires_at) : 'aucune'}</b></div>
+    <div class="test-meter">
+      <div class="row"><span>Personnes</span><b>${used}${max ? ' / ' + max : ''}</b></div>
+      ${max ? `<div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${full ? 'background:#E5484D;' : ''}"></div></div>` : '<small style="color:var(--text-muted); font-size:12px;">Places illimitées</small>'}
+    </div>
+    <div class="client-badges">
+      ${state}
+      <span class="badge badge-blue">📦 ${kvGoTxt(c.test_quota_go)} / personne</span>
+      <span class="badge badge-blue">⏱️ ${kvDur(c.test_hours)} / personne</span>
+      ${c.one_per_phone ? '<span class="badge badge-blue">🔒 1 essai par téléphone</span>' : ''}
+      ${srv}
+    </div>
+    <div class="code-row">
+      <span class="code-text">${kvEsc(c.code)}</span>
+      <button class="btn-icon" onclick="copyCode('${kvEsc(c.code)}')" title="Copier le code">${ICONS.copy}</button>
+      <button class="btn btn-sm btn-primary" onclick="shareTestCode('${c.id}')">Partager</button>
+    </div>
+    <div class="item-actions" style="justify-content: flex-end;">
+      <button class="btn btn-sm btn-glass" onclick="showTesters('${c.id}')">Testeurs (${used})</button>
+      <button class="btn btn-sm ${c.actif ? 'btn-danger' : 'btn-primary'}" onclick="toggleClientStatus('${c.id}', ${c.actif})">${c.actif ? 'Bloquer' : 'Débloquer'}</button>
+      <button class="btn btn-sm btn-primary" onclick="openTestCodeModal('${c.id}')">Modifier</button>
+      <button class="btn btn-sm btn-danger" onclick="deleteCode('${c.id}')">Supprimer</button>
+    </div>
+  </div>`;
+}
+
+window.openTestCodeModal = async (codeId) => {
+  let code = null;
+  if (codeId) { const r = await db.from('codes').select('*').eq('id', codeId).single(); code = r.data; }
+  const { data: servers } = await db.from('servers').select('id, nom, data');
+  const chosen = (code?.configs || []).map(c => String(c.server_id));
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const newCode = 'TEST-' + [...crypto.getRandomValues(new Uint8Array(6))].map(n => abc[n % 32]).join('');
+  const h = +(code?.test_hours) || 24;
+  const unitDays = h % 24 === 0 && h >= 48;
+  const end = code ? code.expires_at : new Date(Date.now() + 7 * 864e5).toISOString();
+  const srvHtml = (servers || []).map(s => `<div class="server-config-item"><label class="srv-check"><input type="checkbox" class="test-srv" value="${s.id}" ${(!code && servers.length === 1) || chosen.includes(String(s.id)) ? 'checked' : ''}><span>${kvEsc(s.data?.Flag || '')} ${kvEsc(s.nom)}</span></label></div>`).join('');
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="test-modal"><div class="modal-content"><div class="modal-header"><h3>${code ? 'Modifier le code test' : '🎁 Nouveau code test'}</h3><button class="modal-close" onclick="document.getElementById('test-modal').remove()">✕</button></div>
+  <form id="test-form">
+    <p style="color:var(--text-muted); font-size:13px; margin-bottom:16px;">Un seul code à partager : chaque personne qui l'entre dans l'application reçoit son propre essai (ses Go et sa durée comptent à partir de son activation).</p>
+    <div class="input-group"><label>Nom de l'essai</label><input id="t-nom" placeholder="Ex : Essai Noël WhatsApp" value="${kvEsc(code?.nom || '')}" required></div>
+    <div class="input-group"><label>Code à partager</label><input id="t-code" value="${kvEsc(code?.code || newCode)}" ${code ? 'readonly style="opacity:.6"' : ''} required pattern="[A-Za-z0-9-]{4,24}" title="4 à 24 caractères : lettres, chiffres, tiret"></div>
+    <div class="opt-row">
+      <div class="input-group"><label>Go par personne</label><input type="number" id="t-quota" min="0" step="0.1" value="${code ? (code.test_quota_go ?? '') : 1}" placeholder="vide = illimité"></div>
+      <div class="input-group"><label>Places max</label><input type="number" id="t-max" min="1" step="1" value="${code ? (code.max_devices ?? '') : 50}" placeholder="vide = illimité"></div>
+    </div>
+    <div class="opt-row">
+      <div class="input-group"><label>Durée par personne</label><input type="number" id="t-dur" min="1" step="1" value="${unitDays ? h / 24 : h}" required></div>
+      <div class="input-group"><label>&nbsp;</label><select id="t-unit"><option value="h" ${unitDays ? '' : 'selected'}>heures</option><option value="d" ${unitDays ? 'selected' : ''}>jours</option></select></div>
+    </div>
+    <div class="input-group"><label>Fin du code (plus personne ne peut l'activer ni l'utiliser après)</label><input type="datetime-local" id="t-end" value="${end ? kvLocalInput(end) : ''}"></div>
+    <div class="input-group"><label class="check-line"><input type="checkbox" id="t-one" ${code ? (code.one_per_phone ? 'checked' : '') : 'checked'}> Un seul essai par téléphone (même après réinstallation)</label></div>
+    <div class="input-group"><label>Serveurs autorisés</label><div>${srvHtml || '<p style="color:var(--text-muted)">Aucun serveur.</p>'}</div></div>
+    <button type="submit" class="btn btn-primary" style="width:100%;">${code ? 'Enregistrer' : 'Créer le code test'}</button>
+  </form></div></div>`;
+  document.getElementById('test-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type=submit]');
+    const ids = [...document.querySelectorAll('#test-form .test-srv:checked')].map(x => +x.value);
+    if (!ids.length) return showToast('Choisissez au moins un serveur', 'err');
+    const hours = Math.max(1, Math.round(+$('#t-dur').value || 1) * ($('#t-unit').value === 'd' ? 24 : 1));
+    const quota = $('#t-quota').value === '' ? null : Math.max(0, +$('#t-quota').value);
+    const max = $('#t-max').value === '' ? null : Math.max(1, Math.round(+$('#t-max').value));
+    const endVal = $('#t-end').value ? new Date($('#t-end').value).toISOString() : null;
+    if (endVal && new Date(endVal) < new Date()) return showToast('La date de fin est déjà passée', 'err');
+    const configs = ids.map(id => ({ server_id: id, jours: Math.max(1, Math.ceil(hours / 24)), quota_go: quota || null, expires_at: endVal }));
+    const row = { nom: $('#t-nom').value.trim() || 'Code test', configs, is_test: true, max_devices: max, test_hours: hours, test_quota_go: quota || null, one_per_phone: $('#t-one').checked, expires_at: endVal };
+    btn.disabled = true; btn.textContent = 'Enregistrement...';
+    let error;
+    if (code) ({ error } = await db.from('codes').update(row).eq('id', code.id));
+    else ({ error } = await db.from('codes').insert({ ...row, code: $('#t-code').value.trim().toUpperCase(), cost: 0, created_by: state.user.id, actif: true }));
+    btn.disabled = false; btn.textContent = code ? 'Enregistrer' : 'Créer le code test';
+    if (error) {
+      if (/duplicate|unique/i.test(error.message)) return showToast('Ce code existe déjà : changez-le', 'err');
+      if (/is_test|max_devices|test_hours|column/i.test(error.message)) return showToast('Exécutez d\'abord supabase_7_codes_test.sql', 'err');
+      return showToast(error.message, 'err');
+    }
+    document.getElementById('test-modal').remove();
+    showToast(code ? 'Code test modifié' : 'Code test créé !');
+    renderClients();
+  };
+};
+
+window.shareTestCode = (id) => {
+  const c = (window.__kvCodes || []).find(x => String(x.id) === String(id));
+  if (!c) return;
+  const lines = [
+    '🎁 *Essai gratuit KAMER VPN* 🇨🇲',
+    '',
+    `Code : *${c.code}*`,
+    `📦 ${kvGoTxt(c.test_quota_go)} par personne`,
+    `⏱️ Valable ${kvDur(c.test_hours)} après activation`,
+    c.max_devices ? `👥 Seulement ${c.max_devices} places` : null,
+    c.expires_at ? `📅 À activer avant le ${kvDateTime(c.expires_at)}` : null,
+    '',
+    'Installez l\'application KAMER VPN, entrez le code et connectez-vous 🚀',
+  ].filter(x => x !== null);
+  const msg = lines.join('\n');
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="share-modal"><div class="modal-content"><div class="modal-header"><h3>Partager · ${kvEsc(c.code)}</h3><button class="modal-close" onclick="document.getElementById('share-modal').remove()">✕</button></div>
+    <p style="color:var(--text-muted); font-size:13px; margin-bottom:10px;">Vous pouvez modifier le message avant de l'envoyer.</p>
+    <div class="input-group"><textarea id="share-text" style="height:210px; font-size:13px; line-height:1.5;">${kvEsc(msg)}</textarea></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn btn-glass" id="share-copy" style="flex:1 1 45%;">Copier</button>
+      <button class="btn btn-primary" id="share-wa" style="flex:1 1 45%;">WhatsApp</button>
+    </div></div></div>`;
+  document.getElementById('share-copy').onclick = async () => { const t = $('#share-text').value; try { await navigator.clipboard.writeText(t); } catch (e) { $('#share-text').select(); document.execCommand('copy'); } showToast('Message copié !'); };
+  document.getElementById('share-wa').onclick = () => window.open('https://wa.me/?text=' + encodeURIComponent($('#share-text').value), '_blank');
+};
+
+window.showTesters = async (id) => {
+  const c = (window.__kvCodes || []).find(x => String(x.id) === String(id)) || {};
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="testers-modal"><div class="modal-content"><div class="modal-header"><h3>Testeurs · ${kvEsc(c.code || '')}</h3><button class="modal-close" onclick="document.getElementById('testers-modal').remove()">✕</button></div><div id="testers-list"><p style="color:var(--text-muted);">Chargement...</p></div></div></div>`;
+  const { data, error } = await db.rpc('panel_test_testers', { p_code_id: String(id) });
+  const box = document.getElementById('testers-list'); if (!box) return;
+  if (error) return box.innerHTML = `<p style="color:var(--danger);">${kvEsc(error.message)}</p>`;
+  if (!data || !data.length) return box.innerHTML = '<p style="color:var(--text-muted);">Personne n\'a encore activé ce code.</p>';
+  const now = Date.now();
+  box.innerHTML = `<p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">${data.length} personne(s)${c.max_devices ? ' sur ' + c.max_devices + ' places' : ''}.</p>` + data.map(t => {
+    const online = t.last_seen && now - new Date(t.last_seen) < 300000;
+    const over = t.expires_at && new Date(t.expires_at) < new Date();
+    const used = +t.used_go || 0, q = +c.test_quota_go || 0;
+    const state = t.bloque ? '<span class="badge badge-danger">Bloqué</span>'
+      : !t.still_on ? '<span class="badge badge-warning">A changé de code</span>'
+      : over ? '<span class="badge badge-danger">Essai terminé</span>'
+      : (q && used >= q) ? '<span class="badge badge-warning">Quota épuisé</span>'
+      : `<span class="badge ${online ? 'badge-success' : 'badge-blue'}">${online ? 'En ligne' : 'Actif'}</span>`;
+    return `<div class="tester"><div class="top"><div><b>📱 ${kvEsc(kvGenericName(t.nom) ? 'Téléphone Android' : t.nom)}</b><br><small>ID : ${kvEsc(t.device_id)}<br>Activé le ${kvDateTime(t.activated_at)}${t.still_on ? `<br>Utilisé : <b style="color:var(--gold-text)">${kvGoTxt(used)}</b>${q ? ' / ' + kvGoTxt(q) : ''}${t.expires_at ? ' · Fin : ' + kvDateTime(t.expires_at) : ''}` : ''}</small></div>
+      <div style="text-align:right;">${state}${t.row_id && t.still_on ? `<br><button class="btn btn-sm ${t.bloque ? 'btn-primary' : 'btn-danger'}" style="margin-top:6px;" onclick="toggleTester('${t.row_id}', ${!!t.bloque}, '${id}')">${t.bloque ? 'Débloquer' : 'Bloquer'}</button>` : ''}</div></div></div>`;
+  }).join('');
+};
+window.toggleTester = async (rowId, blocked, codeId) => {
+  const { error } = await db.from('devices').update({ bloque: !blocked }).eq('id', rowId);
+  if (error) return showToast(error.message, 'err');
+  showToast(blocked ? 'Testeur débloqué' : 'Testeur bloqué'); showTesters(codeId);
+};
 
 window.openCreateClientModal = async () => {
   const { data: servers } = await db.from('servers').select('id, nom, type, data');
@@ -534,22 +713,159 @@ window.openEditClient = async (codeId) => {
     btn.disabled = false; btn.textContent = 'Enregistrer'; showToast('Modifié !'); document.getElementById('edit-modal').remove(); renderClients();
   };
 };
+// --- QR code (générateur intégré, sans internet ni librairie externe) ---
+const KvQR = (() => {
+  const ECW = { L: [-1,7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30],
+                M: [-1,10,16,26,18,24,16,18,22,22,26,30,22,22,24,24,28,28,26,26,26,26,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28,28] };
+  const NB = { L: [-1,1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25],
+               M: [-1,1,1,1,2,2,4,4,4,5,5,5,8,9,9,10,10,11,13,14,16,17,17,18,20,21,23,25,26,28,29,31,33,35,37,38,40,43,45,47,49] };
+  const FMT = { L: 1, M: 0 };
+  const bit = (x, i) => ((x >>> i) & 1) !== 0;
+  const rawModules = (v) => { let r = (16 * v + 128) * v + 64; if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
+  const dataCodewords = (v, e) => Math.floor(rawModules(v) / 8) - ECW[e][v] * NB[e][v];
+  const mul = (x, y) => { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; } return z & 0xff; };
+  const divisor = (deg) => { const r = new Array(deg).fill(0); r[deg - 1] = 1; let root = 1; for (let i = 0; i < deg; i++) { for (let j = 0; j < deg; j++) { r[j] = mul(r[j], root); if (j + 1 < deg) r[j] ^= r[j + 1]; } root = mul(root, 2); } return r; };
+  const remainder = (data, div) => { const res = div.map(() => 0); for (const b of data) { const f = b ^ res.shift(); res.push(0); div.forEach((c, i) => { res[i] ^= mul(c, f); }); } return res; };
+  const alignPos = (v) => { if (v === 1) return []; const n = Math.floor(v / 7) + 2; const step = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2; const r = [6]; for (let p = v * 4 + 10; r.length < n; p -= step) r.splice(1, 0, p); return r; };
+
+  function encode(bytes, ecl) {
+    let ver = 0;
+    for (let v = 1; v <= 40; v++) { const cc = v < 10 ? 8 : 16; if (4 + cc + bytes.length * 8 <= dataCodewords(v, ecl) * 8 && bytes.length < (1 << cc)) { ver = v; break; } }
+    if (!ver) return null;
+    const cap = dataCodewords(ver, ecl) * 8;
+    const bits = []; const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
+    push(4, 4); push(bytes.length, ver < 10 ? 8 : 16); bytes.forEach((b) => push(b, 8));
+    push(0, Math.min(4, cap - bits.length)); push(0, (8 - (bits.length % 8)) % 8);
+    for (let p = 0xec; bits.length < cap; p ^= 0xec ^ 0x11) push(p, 8);
+    const data = []; for (let i = 0; i < bits.length; i += 8) { let b = 0; for (let j = 0; j < 8; j++) b = (b << 1) | bits[i + j]; data.push(b); }
+    // Correction d'erreurs + entrelacement
+    const nb = NB[ecl][ver], el = ECW[ecl][ver], raw = Math.floor(rawModules(ver) / 8);
+    const nShort = nb - (raw % nb), shortLen = Math.floor(raw / nb), div = divisor(el);
+    const blocks = []; for (let i = 0, k = 0; i < nb; i++) { const d = data.slice(k, k + shortLen - el + (i < nShort ? 0 : 1)); k += d.length; const ecc = remainder(d, div); if (i < nShort) d.push(0); blocks.push(d.concat(ecc)); }
+    const cw = []; for (let i = 0; i < blocks[0].length; i++) blocks.forEach((b, j) => { if (i !== shortLen - el || j >= nShort) cw.push(b[i]); });
+    // Matrice
+    const size = ver * 4 + 17;
+    const mod = Array.from({ length: size }, () => new Array(size).fill(false));
+    const fn = Array.from({ length: size }, () => new Array(size).fill(false));
+    const set = (x, y, d) => { mod[y][x] = d; fn[y][x] = true; };
+    for (let i = 0; i < size; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    [[3, 3], [size - 4, 3], [3, size - 4]].forEach(([cx, cy]) => { for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const x = cx + dx, y = cy + dy; if (x >= 0 && x < size && y >= 0 && y < size) { const d = Math.max(Math.abs(dx), Math.abs(dy)); set(x, y, d !== 2 && d !== 4); } } });
+    const ap = alignPos(ver), na = ap.length;
+    for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) { if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ap[i] + dx, ap[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }
+    const drawFormat = (mask) => {
+      const d = (FMT[ecl] << 3) | mask; let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((d << 10) | r) ^ 0x5412;
+      for (let i = 0; i <= 5; i++) set(8, i, bit(b, i));
+      set(8, 7, bit(b, 6)); set(8, 8, bit(b, 7)); set(7, 8, bit(b, 8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, bit(b, i));
+      for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(b, i));
+      for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(b, i));
+      set(8, size - 8, true);
+    };
+    drawFormat(0);
+    if (ver >= 7) { let r = ver; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25); const b = (ver << 12) | r; for (let i = 0; i < 18; i++) { const a = size - 11 + (i % 3), c = Math.floor(i / 3); set(a, c, bit(b, i)); set(c, a, bit(b, i)); } }
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) {
+        const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!fn[y][x] && i < cw.length * 8) { mod[y][x] = bit(cw[i >>> 3], 7 - (i & 7)); i++; }
+      }
+    }
+    const inv = [(x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,
+      (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0, (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0];
+    const applyMask = (m) => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && inv[m](x, y)) mod[y][x] = !mod[y][x]; };
+    const penalty = () => {
+      let p = 0, dark = 0;
+      for (let a = 0; a < size; a++) { let rr = 1, rc = 1; for (let b = 1; b < size; b++) {
+        if (mod[a][b] === mod[a][b - 1]) { rr++; if (rr === 5) p += 3; else if (rr > 5) p++; } else rr = 1;
+        if (mod[b][a] === mod[b - 1][a]) { rc++; if (rc === 5) p += 3; else if (rc > 5) p++; } else rc = 1; } }
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) { const c = mod[y][x]; if (c === mod[y][x + 1] && c === mod[y + 1][x] && c === mod[y + 1][x + 1]) p += 3; }
+      mod.forEach((row) => row.forEach((c) => { if (c) dark++; }));
+      return p + Math.floor(Math.abs(dark * 20 - size * size * 10) / (size * size)) * 10;
+    };
+    let best = 0, bestP = Infinity;
+    for (let m = 0; m < 8; m++) { applyMask(m); drawFormat(m); const p = penalty(); if (p < bestP) { bestP = p; best = m; } applyMask(m); }
+    applyMask(best); drawFormat(best);
+    return { size, ver, get: (x, y) => mod[y][x] };
+  }
+
+  // Dessine le QR dans un canvas (fond clair, marge de 4 modules)
+  function toCanvas(text, px = 720) {
+    const bytes = Array.from(new TextEncoder().encode(text));
+    const qr = encode(bytes, 'M') || encode(bytes, 'L');
+    if (!qr) return null;
+    const n = qr.size + 8, scale = Math.max(2, Math.floor(px / n));
+    const cv = document.createElement('canvas'); cv.width = cv.height = n * scale;
+    const g = cv.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#15120E';
+    for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) if (qr.get(x, y)) g.fillRect((x + 4) * scale, (y + 4) * scale, scale, scale);
+    cv.dataset.version = qr.ver;
+    return cv;
+  }
+  return { encode, toCanvas };
+})();
+
+// --- Clé hors ligne : courte (KMR2) + QR code ---
+const kvB64url = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+async function kvShortKey(id) {
+  if (typeof CompressionStream === 'undefined') return null;
+  const { data, error } = await db.rpc('panel_offline_key2', { p_code_id: id });
+  if (error || !data || !data.p || !data.s) return null;
+  const sig = new Uint8Array(data.s.match(/../g).map((h) => parseInt(h, 16)));
+  const body = new TextEncoder().encode(data.p);
+  const all = new Uint8Array(sig.length + body.length); all.set(sig); all.set(body, sig.length);
+  const stream = new Blob([all]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+  const z = new Uint8Array(await new Response(stream).arrayBuffer());
+  return 'KMR2.' + kvB64url(z);
+}
 window.offlineKey = async (id, code) => {
   showToast('Génération de la clé...');
-  const { data, error } = await db.rpc('panel_offline_key', { p_code_id: id });
-  if (error) return showToast('Erreur : ' + error.message + ' (exécutez supabase_5_cle_hors_ligne.sql)', 'err');
-  const key = String(data || '');
-  const msg = `Votre code KAMER VPN : ${code}\n\nPas de forfait internet ? Copiez cette clé et collez-la dans l'application (champ du code) :\n\n${key}`;
+  let key = null;
+  try { key = await kvShortKey(id); } catch (e) { key = null; }
+  if (!key) {
+    const { data, error } = await db.rpc('panel_offline_key', { p_code_id: id });
+    if (error) return showToast('Erreur : ' + error.message + ' (exécutez supabase_6_cle_courte.sql)', 'err');
+    key = String(data || '');
+  }
+  const qr = KvQR.toCanvas(key, 720);
+  const msg = `Votre code KAMER VPN : ${code}\n\nPas de forfait internet ? Copiez cette clé et collez-la dans l'application (champ du code), ou scannez le QR code :\n\n${key}`;
   document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="key-modal"><div class="modal-content"><div class="modal-header"><h3>Clé hors ligne · ${code}</h3><button class="modal-close" onclick="document.getElementById('key-modal').remove()">✕</button></div>
-    <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Le client colle cette clé dans l'application, à la place du code : elle s'active <b>sans internet</b>. À la première connexion VPN, l'application confirme le code auprès du panel (s'il a déjà été utilisé ailleurs, l'accès est retiré). La clé reste valable <b>7 jours</b>.</p>
-    <textarea id="key-text" readonly style="width:100%; height:130px; font-family:monospace; font-size:11px; word-break:break-all; padding:10px; border-radius:12px; background:rgba(0,0,0,.25); color:inherit; border:1px solid rgba(255,255,255,.12);">${key}</textarea>
-    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
-      <button class="btn btn-primary" id="key-copy" style="flex:1;">Copier la clé</button>
-      <a class="btn btn-glass" style="flex:1; text-align:center;" target="_blank" href="https://wa.me/?text=${encodeURIComponent(msg)}">Envoyer par WhatsApp</a>
+    <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Le client <b>scanne ce QR code</b> dans l'application (bouton « Scanner un QR »), ou colle la clé à la place du code : elle s'active <b>sans internet</b>. À la première connexion VPN, l'application confirme le code auprès du panel. La clé reste valable <b>7 jours</b>.</p>
+    <div id="key-qr" style="display:flex; justify-content:center; margin-bottom:12px;"></div>
+    <textarea id="key-text" readonly style="width:100%; height:96px; font-family:'JetBrains Mono',monospace; font-size:11px; word-break:break-all; padding:10px; border-radius:12px; background:rgba(0,0,0,.25); color:var(--gold-text); border:1px solid var(--glass-border);">${key}</textarea>
+    <p style="color:var(--text-muted); font-size:11px; margin-top:6px; text-align:right;">${key.length} caractères</p>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;">
+      <button class="btn btn-primary" id="key-copy" style="flex:1 1 45%;">Copier la clé</button>
+      <button class="btn btn-glass" id="key-share" style="flex:1 1 45%;">Partager le QR</button>
+      <a class="btn btn-glass" style="flex:1 1 100%; text-align:center;" target="_blank" href="https://wa.me/?text=${encodeURIComponent(msg)}">Envoyer la clé par WhatsApp</a>
     </div></div></div>`;
+  const box = document.getElementById('key-qr');
+  if (qr) {
+    qr.style.cssText = 'width:100%; max-width:280px; height:auto; border-radius:14px; border:3px solid var(--primary); box-shadow:var(--shadow-glow); image-rendering:pixelated;';
+    box.appendChild(qr);
+  } else {
+    box.innerHTML = '<p style="color:var(--warning); font-size:13px; text-align:center;">Clé trop longue pour un QR code : envoyez-la en texte.</p>';
+    document.getElementById('key-share').style.display = 'none';
+  }
   document.getElementById('key-copy').onclick = async () => {
     try { await navigator.clipboard.writeText(key); } catch (e) { const t = document.getElementById('key-text'); t.select(); document.execCommand('copy'); }
     showToast('Clé copiée !');
+  };
+  document.getElementById('key-share').onclick = () => {
+    if (!qr) return;
+    qr.toBlob(async (blob) => {
+      const name = `KAMER-VPN-${String(code).replace(/[^A-Za-z0-9-]/g, '')}.png`;
+      const file = new File([blob], name, { type: 'image/png' });
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ files: [file], title: 'KAMER VPN', text: `Code ${code} : scannez ce QR dans l'application KAMER VPN (bouton « Scanner un QR »).` });
+          return;
+        }
+      } catch (e) { if (e && e.name === 'AbortError') return; }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      showToast('QR code téléchargé');
+    }, 'image/png');
   };
 };
 window.copyCode = (code) => { navigator.clipboard.writeText(code); showToast('Code copié !'); };
