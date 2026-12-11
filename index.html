@@ -219,6 +219,7 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
     <div class="input-group"><label>Mot de passe</label><input type="password" id="login-password" required placeholder="••••••••"></div>
     <button type="submit" class="btn btn-primary" id="login-btn">Se connecter</button>
     <p id="login-error" style="color:var(--danger); font-size:13px; margin-top:12px; text-align:center;"></p>
+    <p id="panel-ver" style="color:var(--danger); font-size:11px; margin-top:14px; text-align:center;">⚠️ Panel incomplet : le fichier index.html a été mal collé.</p>
   </form>
 </div>
 
@@ -1052,4 +1053,4 @@ function kvStaffCard(a) {
   const uid = kvEsc(a.user_id);
   return `<div class="client-card ${isRes ? '' : 'test-card'}" style="margin-bottom:16px;">
     <div class="client-name">${isRes ? '🧑‍💼' : '👑'} ${kvEsc(a.nom || a.email || 'Compte')} ${a.is_me ? '<span class="badge badge-blue">Vous</span>' : ''}</div>
-    <div class="client-date">${kvEsc(a.email || '')}${a.phone ? ' · 📞 ' + kvEsc(a.phone) : ''}<br>${a.last_sign_in_at ? 'Dernière connexion : ' + kvDateTime(a.last_sign_in_at) : '
+    <div clas
