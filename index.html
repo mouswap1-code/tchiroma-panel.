@@ -156,6 +156,19 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 .opt-row > * { flex: 1; }
 .check-line { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--text); cursor: pointer; }
 .check-line input { width: 18px; height: 18px; accent-color: var(--primary); }
+.switch, .input-group label.switch { position: relative; display: inline-flex; margin: 0; color: var(--text); font-size: 15px; align-items: center; gap: 12px; cursor: pointer; font-weight: 700; }
+.switch input { display: none; }
+.switch .track { display: inline-block; flex-shrink: 0; width: 52px; height: 30px; border-radius: 999px; background: rgba(255,255,255,0.10); border: 1px solid var(--glass-border); position: relative; transition: .2s; }
+.switch .track::after { content: ''; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--text-muted); transition: .2s; }
+.switch input:checked + .track { background: linear-gradient(180deg, #3DDC97, #1FBF7A); border-color: transparent; }
+.switch input:checked + .track::after { left: 25px; background: #fff; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--glass-border); background: rgba(255,255,255,0.04); color: var(--gold-text); font-size: 12px; font-weight: 700; cursor: pointer; }
+.bars { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding-top: 10px; }
+.bars .bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; }
+.bars .fill { width: 100%; max-width: 38px; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, #F2D27A, #C8902F); min-height: 3px; }
+.bars small { font-size: 11px; color: var(--text-muted); }
+.bars b { font-size: 11px; color: var(--gold-text); font-family: 'Space Grotesk', sans-serif; }
 .badge-blue { background: rgba(226, 176, 79, 0.15); color: var(--primary); border: 1px solid rgba(226, 176, 79, 0.3); }
 
 /* === CLIENT CARD === */
@@ -251,6 +264,7 @@ const el = (t,p={},...k)=>{const n=document.createElement(t);for(const[a,b]of Ob
 
 // === ICONS SVG ===
 const ICONS = {
+  gift: '<svg class="ico" viewBox="0 0 24 24"><polyline points="20 12 20 22 4 22 4 12"></polyline><rect x="2" y="7" width="20" height="5"></rect><line x1="12" y1="22" x2="12" y2="7"></line><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"></path><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"></path></svg>',
   dashboard: '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>',
   devices: '<svg class="ico" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>',
   configs: '<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>',
@@ -274,9 +288,32 @@ $('#sidebar').onclick = (e) => { if (e.target === $('#sidebar')) $('#sidebar').c
 const kvGenericName = (n) => !n || /tchiroma client|appareil mobile|^android$/i.test(String(n).trim());
 const kvClientName = (d) => (d.codes && d.codes.nom) ? d.codes.nom : 'Client sans nom';
 const kvPhoneName = (d) => kvGenericName(d.nom) ? 'Téléphone Android' : d.nom;
+async function kvMyAccount() {
+  const box = $('#my-account'); if (!box) return;
+  const { data: me } = await db.rpc('panel_me'); if (!me) return;
+  state.me = me;
+  const { data: srv } = await db.from('servers').select('id, nom');
+  const pool = me.data_pool_gb, used = +me.pool_used_gb || 0;
+  const pct = pool ? Math.min(100, Math.round(used * 100 / pool)) : 0;
+  const days = me.expires_at ? Math.ceil((new Date(me.expires_at) - Date.now()) / 864e5) : null;
+  box.innerHTML = `<div class="card test-card" style="margin-bottom:24px;">
+    <div class="card-header"><h3>Mon compte revendeur</h3>${me.expired ? '<span class="badge badge-danger">Expiré</span>' : (days !== null && days <= 7 ? `<span class="badge badge-warning">Expire dans ${days} j</span>` : '<span class="badge badge-success">Actif</span>')}</div>
+    ${me.expired ? '<p style="color:var(--danger); font-size:13px; margin-bottom:12px;">Votre compte a expiré : vous ne pouvez plus créer ni modifier de clients. Contactez l\'administrateur.</p>' : ''}
+    <div class="test-meter"><div class="row"><span>Stock de Go</span><b>${pool ? fmtGo(used) + ' / ' + fmtGo(pool) : 'Illimité'}</b></div>${pool ? `<div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${pct >= 90 ? 'background:#E5484D;' : ''}"></div></div><small style="color:var(--text-muted); font-size:12px;">Il vous reste <b style="color:var(--gold-text)">${fmtGo(Math.max(0, pool - used))}</b> à distribuer</small>` : ''}</div>
+    <div class="client-badges">
+      <span class="badge badge-blue">👥 ${me.codes}${me.max_codes ? ' / ' + me.max_codes : ''} codes</span>
+      <span class="badge badge-blue">✅ ${me.clients_actifs} clients actifs</span>
+      ${me.max_days ? `<span class="badge badge-blue">⏱️ ${me.max_days} jours max par code</span>` : ''}
+      <span class="badge badge-blue">📅 ${me.expires_at ? 'Fin le ' + fmtDate(me.expires_at) : 'Sans date de fin'}</span>
+      ${(srv || []).map(x => `<span class="badge badge-blue">${kvEsc(x.nom)}</span>`).join('')}
+    </div></div>`;
+}
+
 async function renderDashboard() {
+  setTimeout(kvMyAccount, 0);
   $('#page-content').innerHTML = `
     <div class="page-header"><h1>Tableau de bord</h1><p>Vue d'ensemble de votre réseau</p></div>
+    ${state.role === 'revendeur' ? '<div id="my-account"></div>' : ''}
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-icon blue">${ICONS.devices}</div><div class="kpi-value" id="kpi-total">...</div><div class="kpi-label">Total appareils</div></div>
       <div class="kpi-card"><div class="kpi-icon green">${ICONS.wifi}</div><div class="kpi-value" id="kpi-active">...</div><div class="kpi-label">En ligne (5 min)</div></div>
@@ -470,7 +507,7 @@ window.deleteServer = async (id) => { if (!confirm('Supprimer ce serveur ?')) re
 // --- CLIENTS ---
 async function renderClients() {
   $('#page-content').innerHTML = `
-    <div class="page-header"><div><h1>Gestion Clients</h1><p>Gérez les accès et configurations</p></div><div style="display:flex; gap:10px; flex-wrap:wrap;"><button class="btn btn-glass" onclick="openTestCodeModal()">🎁 Code test</button><button class="btn btn-primary" onclick="openCreateClientModal()">${ICONS.plus} Créer un client</button></div></div>
+    <div class="page-header"><div><h1>Gestion Clients</h1><p>Gérez les accès et configurations</p></div><div style="display:flex; gap:10px; flex-wrap:wrap;">${state.role === 'admin' || state.me?.can_test !== false ? '<button class="btn btn-glass" onclick="openTestCodeModal()">🎁 Code test</button>' : ''}<button class="btn btn-primary" onclick="openCreateClientModal()">${ICONS.plus} Créer un client</button></div></div>
     <div class="opt-row" style="margin-bottom:24px;"><div class="input-group" style="margin:0; flex:2;"><input type="search" placeholder="Rechercher un client par nom, code..." id="search-client"></div><div class="input-group" style="margin:0;"><select id="filter-type"><option value="all">Tous</option><option value="client">Clients</option><option value="test">Codes test</option></select></div></div>
     <div class="card"><div class="card-header"><h3>Liste des clients & codes</h3></div><div id="codes-list"><p style="color:var(--text-muted);">Chargement...</p></div></div>`;
   let codesData = [];
@@ -479,6 +516,7 @@ async function renderClients() {
     if (state.role === 'revendeur') req = req.eq('created_by', state.user.id);
     const { data } = await req; codesData = data || [];
     const { data: servers } = await db.from('servers').select('id, nom, data');
+    if (state.role === 'revendeur') db.rpc('panel_me').then(r => { if (r.data) state.me = r.data; });
     let testCounts = {};
     try { const r = await db.rpc('panel_test_counts'); testCounts = r.data || {}; } catch (e) {}
     window.__kvCodes = codesData;
@@ -518,8 +556,8 @@ async function renderClients() {
     $('#search-client').oninput = (e) => drawList(e.target.value);
     $('#filter-type').onchange = () => drawList($('#search-client').value); drawList();
   };
-  window.deleteCode = async (id) => { if(!confirm("Supprimer ce client ?")) return; await db.from('codes').delete().eq('id', id); showToast('Client supprimé'); renderClients(); };
-  window.toggleClientStatus = async (id, currentStatus) => { await db.from('codes').update({ actif: !currentStatus }).eq('id', id); showToast('Statut mis à jour'); renderClients(); };
+  window.deleteCode = async (id) => { if(!confirm("Supprimer ce client ?")) return; const { error } = await db.from('codes').delete().eq('id', id); if (error) return showToast(error.message, 'err'); showToast('Client supprimé'); renderClients(); };
+  window.toggleClientStatus = async (id, currentStatus) => { const { error } = await db.from('codes').update({ actif: !currentStatus }).eq('id', id); if (error) return showToast(error.message, 'err'); showToast('Statut mis à jour'); renderClients(); };
   load();
 }
 
@@ -679,11 +717,117 @@ window.toggleTester = async (rowId, blocked, codeId) => {
   showToast(blocked ? 'Testeur débloqué' : 'Testeur bloqué'); showTesters(codeId);
 };
 
+// ===================== FORFAIT GRATUIT QUOTIDIEN =====================
+async function renderFree() {
+  $('#page-content').innerHTML = `
+    <div class="page-header"><div><h1>Forfait gratuit</h1><p>Chaque téléphone reçoit un forfait gratuit renouvelé chaque jour, sans code</p></div><button class="btn btn-glass" onclick="renderFree()">Actualiser</button></div>
+    <div id="free-body"><p style="color:var(--text-muted);">Chargement...</p></div>`;
+  const [{ data, error }, { data: servers }] = await Promise.all([db.rpc('panel_free_get'), db.from('servers').select('id, nom, data')]);
+  const box = $('#free-body'); if (!box) return;
+  if (error) return box.innerHTML = `<div class="card"><p style="color:var(--danger);">${kvEsc(error.message)}</p><p style="color:var(--text-muted); margin-top:8px;">Exécutez supabase_8a, 8b et 8c dans Supabase.</p></div>`;
+  const st = data.settings || {}, t = data.today || {}, days = data.days || [], users = data.users || [], bans = data.bans || [];
+  const daily = +st.daily_mb || 150;
+  const chosen = (st.server_ids || []).map(String);
+  const maxMb = Math.max(1, ...days.map(d => +d.mb || 0));
+  const fmtMb = (mb) => (mb = +mb || 0) >= 1024 ? (mb / 1024).toFixed(2).replace('.', ',') + ' Go' : Math.round(mb) + ' Mo';
+  const dayLbl = (d) => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: '2-digit' });
+  const hours = [...Array(24).keys()].map(h => `<option value="${h}" ${+st.reset_hour === h ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
+  const srvHtml = (servers || []).map(s => `<div class="server-config-item"><label class="srv-check"><input type="checkbox" class="free-srv" value="${s.id}" ${chosen.includes(String(s.id)) ? 'checked' : ''}><span>${kvEsc(s.data?.Flag || '')} ${kvEsc(s.nom)}</span></label></div>`).join('');
+  box.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-icon ${st.enabled ? 'green' : 'red'}">${ICONS.gift}</div><div class="kpi-value" style="font-size:22px;">${st.enabled ? 'Activé' : 'Désactivé'}</div><div class="kpi-label">${fmtMb(daily)} / jour · renouv. ${kvDateTime(data.resets_at)}</div></div>
+      <div class="kpi-card"><div class="kpi-icon blue">${ICONS.devices}</div><div class="kpi-value">${t.users || 0}</div><div class="kpi-label">Téléphones aujourd'hui${st.max_users_per_day ? ' / ' + st.max_users_per_day : ''}</div></div>
+      <div class="kpi-card"><div class="kpi-icon green">${ICONS.wifi || ICONS.devices}</div><div class="kpi-value">${t.active_now || 0}</div><div class="kpi-label">Actifs maintenant (5 min)</div></div>
+      <div class="kpi-card"><div class="kpi-icon blue">${ICONS.gift}</div><div class="kpi-value" style="font-size:26px;">${fmtMb(t.mb)}</div><div class="kpi-label">Consommés aujourd'hui · ${t.exhausted || 0} épuisé(s)</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>Réglages</h3></div>
+      <form id="free-form">
+        <div class="input-group"><label class="switch"><input type="checkbox" id="f-on" ${st.enabled ? 'checked' : ''}><span class="track"></span><span id="f-on-lbl">${st.enabled ? 'Forfait gratuit activé' : 'Forfait gratuit désactivé'}</span></label></div>
+        <div class="opt-row">
+          <div class="input-group"><label>Mo par jour et par téléphone</label><input type="number" id="f-mb" min="1" step="1" value="${daily}" required>
+            <div class="chips">${[50, 100, 150, 200, 300, 500].map(v => `<span class="chip" onclick="document.getElementById('f-mb').value=${v}">${v} Mo</span>`).join('')}</div></div>
+          <div class="input-group"><label>Renouvellement chaque jour à</label><select id="f-hour">${hours}</select><small style="color:var(--text-muted); font-size:12px;">Heure du Cameroun</small></div>
+        </div>
+        <div class="opt-row">
+          <div class="input-group"><label>Téléphones max par jour</label><input type="number" id="f-max" min="0" step="1" value="${st.max_users_per_day ?? ''}" placeholder="vide = illimité"></div>
+          <div class="input-group"></div>
+        </div>
+        <div class="input-group"><label>Message dans l'application (facultatif)</label><input id="f-msg" maxlength="160" value="${kvEsc(st.message || '')}" placeholder="Ex : Passez à l'illimité sur WhatsApp !"></div>
+        <div class="input-group"><label>Serveurs gratuits</label><div>${srvHtml || '<p style="color:var(--text-muted)">Aucun serveur.</p>'}</div></div>
+        <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">Un téléphone est reconnu même après réinstallation. Quand ses Mo du jour sont épuisés, la connexion est coupée jusqu'au prochain renouvellement.</p>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer</button>
+      </form>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>7 derniers jours</h3></div>
+      <div class="bars">${days.map(d => `<div class="bar"><b>${fmtMb(d.mb)}</b><div class="fill" style="height:${Math.max(2, Math.round((+d.mb || 0) * 100 / maxMb))}%;"></div><small>${dayLbl(d.day)}</small><small>${d.users} tél.</small></div>`).join('')}</div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>Téléphones aujourd'hui (${users.length})</h3></div>
+      <div class="input-group"><input type="search" id="f-search" placeholder="Rechercher un téléphone, un ID..."></div>
+      <div id="free-users"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3>Téléphones privés du gratuit (${bans.length})</h3></div>
+      ${bans.length ? bans.map(b => `<div class="tester"><div class="top"><div><b>📱 ${kvEsc(kvGenericName(b.nom) ? 'Téléphone Android' : b.nom)}</b><br><small>${kvEsc(b.device_id || b.hw_key)} · depuis le ${kvDateTime(b.created_at)}</small></div><button class="btn btn-sm btn-primary" onclick="freeBan('${kvEsc(b.hw_key)}', false)">Rétablir</button></div></div>`).join('') : '<p style="color:var(--text-muted);">Aucun.</p>'}
+    </div>`;
+
+  const now = Date.now();
+  const drawUsers = (f = '') => {
+    const list = users.filter(u => `${u.nom || ''} ${u.device_id || ''} ${u.hw_key}`.toLowerCase().includes(f.toLowerCase()));
+    $('#free-users').innerHTML = list.length ? list.map(u => {
+      const used = +u.used_mb || 0, pct = Math.min(100, Math.round(used * 100 / daily));
+      const online = u.last_seen && now - new Date(u.last_seen) < 300000;
+      const state = u.banned ? '<span class="badge badge-danger">Privé</span>' : used >= daily ? '<span class="badge badge-warning">Épuisé</span>' : `<span class="badge ${online ? 'badge-success' : 'badge-blue'}">${online ? 'En ligne' : 'Actif'}</span>`;
+      return `<div class="tester"><div class="top"><div style="flex:1; min-width:0;"><b>📱 ${kvEsc(kvGenericName(u.nom) ? 'Téléphone Android' : u.nom)}</b><br><small>ID : ${kvEsc(u.device_id || '—')}<br>Vu le ${kvDateTime(u.last_seen)}</small>
+          <div style="display:flex; justify-content:space-between; font-size:12px; margin:8px 0 6px;"><span style="color:var(--text-muted);">Aujourd'hui</span><b style="color:var(--gold-text);">${fmtMb(used)} / ${fmtMb(daily)}</b></div>
+          <div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${used >= daily ? 'background:#E5484D;' : ''}"></div></div></div>
+        <div style="text-align:right; margin-left:10px;">${state}<br>
+          ${used > 0 && !u.banned ? `<button class="btn btn-sm btn-glass" style="margin-top:6px;" onclick="freeRefill('${kvEsc(u.hw_key)}')">Recharger</button><br>` : ''}
+          <button class="btn btn-sm ${u.banned ? 'btn-primary' : 'btn-danger'}" style="margin-top:6px;" onclick="freeBan('${kvEsc(u.hw_key)}', ${!u.banned})">${u.banned ? 'Rétablir' : 'Priver'}</button></div></div></div>`;
+    }).join('') : '<p style="color:var(--text-muted);">Aucun téléphone aujourd\'hui.</p>';
+  };
+  drawUsers();
+  $('#f-search').oninput = (e) => drawUsers(e.target.value);
+  $('#f-on').onchange = (e) => { $('#f-on-lbl').textContent = e.target.checked ? 'Forfait gratuit activé' : 'Forfait gratuit désactivé'; };
+  $('#free-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const ids = $$('#free-form .free-srv:checked').map(x => +x.value);
+    if ($('#f-on').checked && !ids.length) return showToast('Choisissez au moins un serveur gratuit', 'err');
+    const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Enregistrement...';
+    const { error } = await db.rpc('panel_free_save', { p: {
+      enabled: $('#f-on').checked, daily_mb: Math.max(1, Math.round(+$('#f-mb').value || 150)), server_ids: ids,
+      reset_hour: +$('#f-hour').value, max_users_per_day: $('#f-max').value === '' ? 0 : Math.max(0, Math.round(+$('#f-max').value)), message: $('#f-msg').value,
+    } });
+    btn.disabled = false; btn.textContent = 'Enregistrer';
+    if (error) return showToast(error.message, 'err');
+    showToast('Forfait gratuit enregistré'); renderFree();
+  };
+}
+window.renderFree = renderFree;
+window.freeBan = async (key, ban) => {
+  if (ban && !confirm('Priver ce téléphone du forfait gratuit ?')) return;
+  const { error } = await db.rpc('panel_free_ban', { p_key: key, p_ban: ban });
+  if (error) return showToast(error.message, 'err');
+  showToast(ban ? 'Téléphone privé du gratuit' : 'Téléphone rétabli'); renderFree();
+};
+window.freeRefill = async (key) => {
+  if (!confirm('Remettre ses Mo du jour à zéro (recharge offerte) ?')) return;
+  const { error } = await db.rpc('panel_free_refill', { p_key: key });
+  if (error) return showToast(error.message, 'err');
+  showToast('Recharge offerte'); renderFree();
+};
+
 window.openCreateClientModal = async () => {
   const { data: servers } = await db.from('servers').select('id, nom, type, data');
   let serversHtml = '';
   servers.forEach(s => { serversHtml += `<div class="server-config-item"><label class="srv-check"><input type="checkbox" class="new-srv-checkbox" value="${s.id}" onchange="this.closest('.server-config-item').querySelector('.config-inputs').style.display = this.checked ? 'flex' : 'none'"><span>${s.data?.Flag || ''} ${s.nom}</span></label><div class="config-inputs" style="display:none;"><input type="number" class="new-srv-jours" placeholder="Jours" value="30"><input type="number" class="new-srv-quota" placeholder="Go"></div></div>`; });
-  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="create-modal"><div class="modal-content"><div class="modal-header"><h3>Créer un client</h3><button class="modal-close" onclick="document.getElementById('create-modal').remove()">✕</button></div><form id="create-form"><div class="input-group"><label>Nom</label><input id="new-nom" placeholder="Ex: Lamin" required></div><div class="input-group"><label>Configurations</label><div>${serversHtml}</div></div><button type="submit" class="btn btn-primary" style="width:100%;">Créer</button></form></div></div>`;
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="create-modal"><div class="modal-content"><div class="modal-header"><h3>Créer un client</h3><button class="modal-close" onclick="document.getElementById('create-modal').remove()">✕</button></div><form id="create-form"><div class="input-group"><label>Nom</label><input id="new-nom" placeholder="Ex: Lamin" required></div>${state.role === 'revendeur' && state.me ? `<p style="color:var(--text-muted); font-size:12px; margin-bottom:12px;">${state.me.data_pool_gb ? `Stock restant : <b style="color:var(--gold-text)">${fmtGo(Math.max(0, state.me.data_pool_gb - (+state.me.pool_used_gb || 0)))}</b> · indiquez les Go de chaque serveur. ` : ''}${state.me.max_days ? `Durée max : ${state.me.max_days} jours.` : ''}</p>` : ''}<div class="input-group"><label>Configurations</label><div>${serversHtml}</div></div><button type="submit" class="btn btn-primary" style="width:100%;">Créer</button></form></div></div>`;
   document.getElementById('create-form').onsubmit = async (e) => {
     e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true; btn.textContent = 'Création...';
     const configs = [];
@@ -709,8 +853,10 @@ window.openEditClient = async (codeId) => {
     const newConfigs = [];
     document.querySelectorAll('#edit-form .server-config-item').forEach(item => { const cb = item.querySelector('.edit-srv-checkbox'); if(cb.checked) { const jours = +item.querySelector('.edit-srv-jours').value || 30; const quota = item.querySelector('.edit-srv-quota').value ? +item.querySelector('.edit-srv-quota').value : null; const prev = currentConfigs.find(c => String(c.server_id) === String(cb.value)); let expiresAt = new Date(); if (prev && Number(prev.jours) === jours && prev.expires_at) { expiresAt = new Date(prev.expires_at); } else { expiresAt.setDate(expiresAt.getDate() + jours); } newConfigs.push({ server_id: +cb.value, jours, quota_go: quota, expires_at: expiresAt.toISOString() }); } });
     if(newConfigs.length === 0) { btn.disabled = false; btn.textContent = 'Enregistrer'; return showToast('Sélectionnez un serveur', 'err'); }
-    await db.from('codes').update({ nom: document.getElementById('edit-nom').value || null, configs: newConfigs }).eq('id', codeId);
-    btn.disabled = false; btn.textContent = 'Enregistrer'; showToast('Modifié !'); document.getElementById('edit-modal').remove(); renderClients();
+    const { error: upErr } = await db.from('codes').update({ nom: document.getElementById('edit-nom').value || null, configs: newConfigs }).eq('id', codeId);
+    btn.disabled = false; btn.textContent = 'Enregistrer';
+    if (upErr) return showToast(upErr.message, 'err');
+    showToast('Modifié !'); document.getElementById('edit-modal').remove(); renderClients();
   };
 };
 // --- QR code (générateur intégré, sans internet ni librairie externe) ---
@@ -869,45 +1015,41 @@ window.offlineKey = async (id, code) => {
   };
 };
 window.copyCode = (code) => { navigator.clipboard.writeText(code); showToast('Code copié !'); };
-window.resetCode = async (id) => { if(!confirm("Réinitialiser ce code ?")) return; await db.from('codes').update({ is_used: false, device_activated_id: null }).eq('id', id); showToast('Code réinitialisé'); renderClients(); };
+window.resetCode = async (id) => { if(!confirm("Réinitialiser ce code ?")) return; const { error } = await db.from('codes').update({ is_used: false, device_activated_id: null }).eq('id', id); if (error) return showToast(error.message, 'err'); showToast('Code réinitialisé'); renderClients(); };
 
 // --- ADMIN ---
+// ===================== COMPTES (admins et revendeurs) =====================
+const kvPwd = () => { const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...crypto.getRandomValues(new Uint8Array(10))].map(n => abc[n % abc.length]).join(''); };
+const kvPanelUrl = () => location.origin + location.pathname;
+
 async function renderAdmin() {
   $('#page-content').innerHTML = `
-    <div class="page-header"><h1>Administration</h1><p>Gérez les accès au panel</p></div>
-    <div class="card">
-      <form id="admin-form" style="margin-bottom:24px;"><div class="grid-2"><div class="input-group"><label>User ID Supabase</label><input id="adm-uid" required></div><div class="input-group"><label>Rôle</label><select id="adm-role"><option value="revendeur">Revendeur</option><option value="admin">Admin</option></select></div><div class="input-group"><label>Crédits</label><input type="number" id="adm-credits" value="0" min="0"></div></div><button type="submit" class="btn btn-primary">Ajouter</button></form>
-      <div id="adm-list"></div>
-    </div>`;
-  const load = async () => {
-    const { data } = await db.from('admins').select('*');
-    $('#adm-list').innerHTML = (data || []).map(a => `<div class="list-item"><div class="item-info"><p>${a.user_id}</p><small>Rôle: ${a.role}</small><div style="margin-top:8px;"><span class="badge ${a.role === 'admin' ? 'badge-danger' : 'badge-success'}">${a.credits || 0} crédits</span></div></div><div class="item-actions"><button class="btn btn-sm btn-glass" onclick="updateCredits('${a.user_id}', ${a.credits || 0})">Modifier</button><button class="btn btn-sm btn-danger" onclick="deleteAdmin('${a.user_id}')">Suppr.</button></div></div>`).join('');
+    <div class="page-header"><div><h1>Comptes</h1><p>Administrateurs et revendeurs du panel</p></div><button class="btn btn-primary" onclick="openStaffModal()">${ICONS.plus} Créer un compte</button></div>
+    <div class="opt-row" style="margin-bottom:24px;"><div class="input-group" style="margin:0; flex:2;"><input type="search" id="staff-search" placeholder="Rechercher un nom, un e-mail..."></div><div class="input-group" style="margin:0;"><select id="staff-type"><option value="all">Tous</option><option value="revendeur">Revendeurs</option><option value="admin">Admins</option></select></div></div>
+    <div id="staff-list"><p style="color:var(--text-muted);">Chargement...</p></div>`;
+  const [{ data, error }, { data: servers }] = await Promise.all([db.rpc('panel_staff_list'), db.from('servers').select('id, nom')]);
+  const box = $('#staff-list'); if (!box) return;
+  if (error) return box.innerHTML = `<div class="card"><p style="color:var(--danger);">${kvEsc(error.message)}</p><p style="color:var(--text-muted); margin-top:8px;">Exécutez supabase_10a, 10b et 10c dans Supabase.</p></div>`;
+  window.__kvStaff = data || []; window.__kvServers = servers || [];
+  const draw = () => {
+    const f = ($('#staff-search').value || '').toLowerCase(), k = $('#staff-type').value;
+    const list = window.__kvStaff.filter(a => (k === 'all' || a.role === k) && `${a.nom || ''} ${a.email || ''} ${a.phone || ''}`.toLowerCase().includes(f));
+    box.innerHTML = list.length ? list.map(kvStaffCard).join('') : '<div class="card"><p style="color:var(--text-muted);">Aucun compte.</p></div>';
   };
-  $('#admin-form').onsubmit = async (e) => { e.preventDefault(); const r = await db.from('admins').insert({ user_id: $('#adm-uid').value, role: $('#adm-role').value, credits: +$('#adm-credits').value }); if (r.error) return showToast(r.error.message, 'err'); showToast('Accès ajouté'); load(); };
-  load();
-}
-window.updateCredits = async (uid, current) => { const val = prompt('Nouveau montant de crédits :', current); if (val === null) return; await db.from('admins').update({ credits: +val }).eq('user_id', uid); showToast('Crédits mis à jour'); renderAdmin(); };
-window.deleteAdmin = async (uid) => { if (!confirm('Supprimer cet accès ?')) return; await db.from('admins').delete().eq('user_id', uid); showToast('Accès supprimé'); renderAdmin(); };
-
-// --- ROUTEUR ---
-const routes = { dashboard: { label: 'Tableau de bord', icon: ICONS.dashboard, render: renderDashboard }, devices: { label: 'Appareils', icon: ICONS.devices, render: renderDevices }, configs: { label: 'Configurations', icon: ICONS.configs, render: renderConfigs }, clients: { label: 'Gestion Clients', icon: ICONS.clients, render: renderClients }, admin: { label: 'Administration', icon: ICONS.admin, render: renderAdmin, adminOnly: true } };
-function navigate(page) {
-  if (!routes[page]) return; if (routes[page].adminOnly && state.role !== 'admin') return showToast('Accès refusé', 'err');
-  state.currentPage = page;
-  $('#nav-links').innerHTML = Object.entries(routes).filter(([k, r]) => !r.adminOnly || state.role === 'admin').map(([k, r]) => `<a href="#" class="${k === page ? 'active' : ''}" onclick="event.preventDefault(); navigate('${k}')">${r.icon} ${r.label}</a>`).join('');
-  $('#sidebar').classList.remove('open'); routes[page].render();
+  $('#staff-search').oninput = draw; $('#staff-type').onchange = draw; draw();
 }
 
-async function init() {
-  const { data: { session } } = await db.auth.getSession(); if (!session) return;
-  const { data: adminData } = await db.from('admins').select('role, credits').eq('user_id', session.user.id).maybeSingle();
-  if (!adminData) { await db.auth.signOut(); return; }
-  state.user = session.user; state.role = adminData.role; state.credits = adminData.credits || 0;
-  $('#user-email').textContent = session.user.email; $('#user-role').textContent = state.role === 'admin' ? 'Admin' : 'Revendeur'; $('#user-avatar').textContent = session.user.email.charAt(0).toUpperCase();
-  $('#login-screen').classList.add('hidden'); $('#app').classList.remove('hidden'); navigate('dashboard');
-}
-$('#login-form').onsubmit = async (e) => { e.preventDefault(); const btn = $('#login-btn'); btn.disabled = true; btn.textContent = 'Connexion...'; const { error } = await db.auth.signInWithPassword({ email: $('#login-email').value, password: $('#login-password').value }); btn.disabled = false; btn.textContent = 'Se connecter'; if (error) $('#login-error').textContent = error.message; else { $('#login-error').textContent = ''; init(); } };
-init();
-</script>
-</body>
-</html>
+function kvStaffCard(a) {
+  const isRes = a.role === 'revendeur';
+  const expired = a.expires_at && new Date(a.expires_at) < new Date();
+  const days = a.expires_at ? Math.ceil((new Date(a.expires_at) - Date.now()) / 864e5) : null;
+  const state = !a.active ? '<span class="badge badge-danger">Suspendu</span>'
+    : expired ? '<span class="badge badge-danger">Expiré</span>'
+    : (days !== null && days <= 7) ? `<span class="badge badge-warning">Expire dans ${days} j</span>`
+    : '<span class="badge badge-success">Actif</span>';
+  const pool = a.data_pool_gb, used = +a.pool_used_gb || 0, pct = pool ? Math.min(100, Math.round(used * 100 / pool)) : 0;
+  const srv = a.allowed_servers ? a.allowed_servers.map(id => (window.__kvServers.find(x => String(x.id) === String(id)) || {}).nom).filter(Boolean) : null;
+  const uid = kvEsc(a.user_id);
+  return `<div class="client-card ${isRes ? '' : 'test-card'}" style="margin-bottom:16px;">
+    <div class="client-name">${isRes ? '🧑‍💼' : '👑'} ${kvEsc(a.nom || a.email || 'Compte')} ${a.is_me ? '<span class="badge badge-blue">Vous</span>' : ''}</div>
+    <div class="client-date">${kvEsc(a.email || '')}${a.phone ? ' · 📞 ' + kvEsc(a.phone) : ''}<br>${a.last_sign_in_at ? 'Dernière connexion : ' + kvDateTime(a.last_sign_in_at) : '
