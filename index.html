@@ -514,13 +514,13 @@ function kvBuildVlessJson(d) {
   let path = String(d.vlPath || '').trim() || '/'; if (!path.startsWith('/')) path = '/' + path;
   const host = String(d.vlHost || '').trim() || tgt.host;
   const tls = d.vlTls !== 'none';
-  const stream = { network: 'ws', security: tls ? 'tls' : 'none', wsSettings: { path, headers: { Host: host } } };
+  const stream = { network: 'ws', security: tls ? 'tls' : 'none', wsSettings: { path, host } };
   if (tls) stream.tlsSettings = { serverName: String(d.vlSni || '').trim() || host, allowInsecure: d.vlTls === 'tls-insecure' };
   const outbounds = [{ tag: 'proxy', protocol: 'vless', settings: { vnext: [{ address: tgt.host, port: tgt.port, users: [{ id: uuid, encryption: 'none', level: 8 }] }] }, streamSettings: stream, mux: { enabled: false } }];
   let warn = [];
   if (String(d.vlProxy || '').trim()) {
     const pr = kvSplitHostPort(d.vlProxy, 8080);
-    const pl = kvPayloadToHeaders(d.vlPayload, tgt); warn = pl.warn;
+    const pl = kvPayloadToHeaders(d.vlPayload, tgt);
     stream.sockopt = { dialerProxy: 'dt-proxy' };
     const http = { tag: 'dt-proxy', protocol: 'http', settings: { servers: [{ address: pr.host, port: pr.port }] } };
     if (Object.keys(pl.headers).length) http.settings.headers = pl.headers;
@@ -529,6 +529,8 @@ function kvBuildVlessJson(d) {
   outbounds.push({ tag: 'direct', protocol: 'freedom', settings: {} }, { tag: 'block', protocol: 'blackhole', settings: {} });
   const cfg = {
     log: { loglevel: 'warning' },
+    // Lu par l'appli KAMER/Tchiroma : payload envoyé tel quel au proxy (comme DarkTunnel).
+    ...(String(d.vlProxy || '').trim() ? { tchiromaPayload: { proxy: String(d.vlProxy).trim(), payload: String(d.vlPayload || ''), outbound: 'proxy', dialer: 'dt-proxy' } } : {}),
     dns: { servers: ['1.1.1.1', '8.8.8.8'] },
     inbounds: [
       { tag: 'socks', port: 10808, listen: '127.0.0.1', protocol: 'socks', settings: { auth: 'noauth', udp: true }, sniffing: { enabled: true, destOverride: ['http', 'tls'] } },
