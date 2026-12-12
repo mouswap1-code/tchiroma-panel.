@@ -457,16 +457,165 @@ async function renderConfigs() {
   const { data: servers } = await db.from('servers').select('*').order('id');
   const list = $('#server-list');
   if (servers && servers.length > 0) {
-    list.innerHTML = servers.map(s => `<div class="list-item"><div class="item-info"><p>${s.data?.Flag || ''} ${s.nom}</p><small>Type: ${s.type}</small></div><div class="item-actions"><button class="btn btn-sm btn-glass" onclick="openEditServerModal('${s.id}')">Modifier</button><button class="btn btn-sm btn-danger" onclick="deleteServer('${s.id}')">Suppr.</button></div></div>`).join('');
+    list.innerHTML = servers.map(s => `<div class="list-item"><div class="item-info"><p>${s.data?.Flag || ''} ${s.nom}</p><small>Type: ${s.type}${s.data?.vlForm ? ' · VLESS WS' : ''}</small></div><div class="item-actions"><button class="btn btn-sm btn-glass" onclick="openEditServerModal('${s.id}')">Modifier</button><button class="btn btn-sm btn-danger" onclick="deleteServer('${s.id}')">Suppr.</button></div></div>`).join('');
   } else { list.innerHTML = '<p style="color:var(--text-muted);">Aucun serveur configuré.</p>'; }
 }
 
+// --- V2Ray VLESS WebSocket, format "DarkTunnel" (Proxy -> Target + payload) ---
+// Le panel génère un JSON Xray complet, enregistré comme un serveur de type V (v2rayJson),
+// donc l'application qui lit déjà les serveurs V2Ray n'a rien à changer.
+const KV_VL_KEYS = ['vlTarget', 'vlUuid', 'vlPath', 'vlSni', 'vlHost', 'vlTls', 'vlProxy', 'vlPayload'];
+const KV_VL_DEFAULT_PAYLOAD = '[method] [host_port] [protocol][crlf]Host: [host][crlf]Service: SSH[crlf]Mode: Bypass[crlf][crlf]';
+const kvVlEsc = (t) => String(t ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+
+function kvSplitHostPort(s, defPort) {
+  s = String(s || '').trim().replace(/^[a-z0-9+.-]+:\/\//i, '').replace(/\/.*$/, '');
+  if (!s) return { host: '', port: defPort };
+  const v6 = s.match(/^\[([^\]]+)\](?::(\d+))?$/);
+  if (v6) return { host: v6[1], port: +(v6[2] || defPort) };
+  const m = s.match(/^([^:]+)(?::(\d+))?$/);
+  return m ? { host: m[1], port: +(m[2] || defPort) } : { host: s, port: defPort };
+}
+
+// Transforme le payload DarkTunnel en en-têtes pour la requête CONNECT envoyée au proxy.
+function kvPayloadToHeaders(payload, tgt) {
+  const warn = [], headers = {};
+  if (!String(payload || '').trim()) return { headers, warn };
+  if (/\[(raw|rotate|cr_split|reverse)/i.test(payload)) warn.push('Balises [raw]/[rotate]/[reverse] non supportées par Xray : ignorées.');
+  const p = payload
+    .replace(/\[(delay_|instant_)?split\]/gi, '\n\n')
+    .replace(/\[host_port\]/gi, `${tgt.host}:${tgt.port}`)
+    .replace(/\[host\]/gi, tgt.host)
+    .replace(/\[port\]/gi, String(tgt.port))
+    .replace(/\[protocol\]/gi, 'HTTP/1.1')
+    .replace(/\[method\]/gi, 'CONNECT')
+    .replace(/\[(ua|user_agent)\]/gi, 'Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36')
+    .replace(/\[(crlf|lfcr)\]/gi, '\n').replace(/\[(lf|cr)\]/gi, '\n')
+    .replace(/\\r\\n|\\n/g, '\n').replace(/\r/g, '');
+  const blocks = p.split(/\n\s*\n/).filter(b => b.trim());
+  if (blocks.length > 1) warn.push('Payload en plusieurs requêtes ([split]) : seule la première est utilisée.');
+  const lines = (blocks[0] || '').split('\n');
+  const first = (lines.shift() || '').trim().split(/\s+/);
+  if (first[0] && first[0].toUpperCase() !== 'CONNECT') warn.push(`Méthode ${first[0]} : Xray envoie toujours CONNECT au proxy.`);
+  lines.forEach(l => {
+    const i = l.indexOf(':'); if (i < 1) return;
+    const k = l.slice(0, i).trim(), v = l.slice(i + 1).trim();
+    if (/^host$/i.test(k)) { if (v && v !== tgt.host && v !== `${tgt.host}:${tgt.port}`) warn.push(`« Host: ${v} » ignoré : Xray met toujours Host = cible.`); return; }
+    headers[k] = v;
+  });
+  return { headers, warn };
+}
+
+function kvBuildVlessJson(d) {
+  const tgt = kvSplitHostPort(d.vlTarget, 443);
+  if (!tgt.host) throw new Error('target server manquant');
+  const uuid = String(d.vlUuid || '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid)) throw new Error('uuid invalide');
+  let path = String(d.vlPath || '').trim() || '/'; if (!path.startsWith('/')) path = '/' + path;
+  const host = String(d.vlHost || '').trim() || tgt.host;
+  const tls = d.vlTls !== 'none';
+  const stream = { network: 'ws', security: tls ? 'tls' : 'none', wsSettings: { path, headers: { Host: host } } };
+  if (tls) stream.tlsSettings = { serverName: String(d.vlSni || '').trim() || host, allowInsecure: d.vlTls === 'tls-insecure' };
+  const outbounds = [{ tag: 'proxy', protocol: 'vless', settings: { vnext: [{ address: tgt.host, port: tgt.port, users: [{ id: uuid, encryption: 'none', level: 8 }] }] }, streamSettings: stream, mux: { enabled: false } }];
+  let warn = [];
+  if (String(d.vlProxy || '').trim()) {
+    const pr = kvSplitHostPort(d.vlProxy, 8080);
+    const pl = kvPayloadToHeaders(d.vlPayload, tgt); warn = pl.warn;
+    stream.sockopt = { dialerProxy: 'dt-proxy' };
+    const http = { tag: 'dt-proxy', protocol: 'http', settings: { servers: [{ address: pr.host, port: pr.port }] } };
+    if (Object.keys(pl.headers).length) http.settings.headers = pl.headers;
+    outbounds.push(http);
+  } else if (String(d.vlPayload || '').trim()) warn.push('Payload ignoré : il ne sert qu\'avec un proxy.');
+  outbounds.push({ tag: 'direct', protocol: 'freedom', settings: {} }, { tag: 'block', protocol: 'blackhole', settings: {} });
+  const cfg = {
+    log: { loglevel: 'warning' },
+    dns: { servers: ['1.1.1.1', '8.8.8.8'] },
+    inbounds: [
+      { tag: 'socks', port: 10808, listen: '127.0.0.1', protocol: 'socks', settings: { auth: 'noauth', udp: true }, sniffing: { enabled: true, destOverride: ['http', 'tls'] } },
+      { tag: 'http', port: 10809, listen: '127.0.0.1', protocol: 'http', settings: {} }
+    ],
+    outbounds,
+    routing: { domainStrategy: 'AsIs', rules: [] }
+  };
+  const q = new URLSearchParams({ encryption: 'none', type: 'ws', security: tls ? 'tls' : 'none', path, host });
+  if (tls) q.set('sni', stream.tlsSettings.serverName);
+  if (d.vlTls === 'tls-insecure') q.set('allowInsecure', '1');
+  const h = tgt.host.includes(':') ? `[${tgt.host}]` : tgt.host;
+  return { cfg, warn, link: `vless://${uuid}@${h}:${tgt.port}?${q.toString()}` };
+}
+
+// vless://uuid@hote:port?type=ws&security=tls&path=/&host=..&sni=..#nom
+function kvParseVlessLink(link) {
+  const m = String(link || '').trim().match(/^vless:\/\/([^@]+)@(\[[^\]]+\]|[^:/?#]+):(\d+)\/?(\?[^#]*)?(#.*)?$/i);
+  if (!m) return null;
+  const q = new URLSearchParams(m[4] || '');
+  const sec = q.get('security') || 'none';
+  return {
+    vlUuid: decodeURIComponent(m[1]), vlTarget: `${m[2]}:${m[3]}`, vlPath: q.get('path') || '/', vlHost: q.get('host') || '',
+    vlSni: q.get('sni') || q.get('peer') || '', vlTls: sec === 'none' ? 'none' : (/^(1|true)$/i.test(q.get('allowInsecure') || '') ? 'tls-insecure' : 'tls'),
+    name: m[5] ? decodeURIComponent(m[5].slice(1)) : ''
+  };
+}
+
+function kvVlFormHtml(v = {}) {
+  const val = (k, def = '') => kvVlEsc(v[k] ?? def);
+  const inp = (k, label, ph = '') => `<div class="input-group"><label>${label}</label><input id="srv-${k}" value="${val(k)}" placeholder="${kvVlEsc(ph)}" autocomplete="off"></div>`;
+  const tls = v.vlTls || 'tls';
+  return `<div class="input-group"><label>Importer un lien vless:// (optionnel)</label><input id="vl-link" placeholder="vless://uuid@hote:443?type=ws&security=tls..." autocomplete="off"></div>
+  <div class="grid-2">
+    ${inp('vlTarget', 'target server (hôte:port)', 'monserveur.com:443')}
+    ${inp('vlUuid', 'uuid', 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx')}
+    ${inp('vlPath', 'path', '/')}
+    ${inp('vlSni', 'server name indication', 'vide = header host')}
+    ${inp('vlHost', 'header host', 'vide = target')}
+    <div class="input-group"><label>Sécurité</label><select id="srv-vlTls">
+      <option value="tls"${tls === 'tls' ? ' selected' : ''}>Websocket SSL/TLS</option>
+      <option value="tls-insecure"${tls === 'tls-insecure' ? ' selected' : ''}>SSL/TLS (certificat non vérifié)</option>
+      <option value="none"${tls === 'none' ? ' selected' : ''}>Websocket sans TLS</option></select></div>
+    ${inp('vlProxy', 'proxy (vide = direct)', 'ip-ou-hote:8080')}
+  </div>
+  <div class="input-group"><label>payload (envoyé au proxy)</label><textarea id="srv-vlPayload" rows="3">${val('vlPayload', KV_VL_DEFAULT_PAYLOAD)}</textarea></div>
+  <div id="vl-warn" style="font-size:12px;color:#f5a524;margin:6px 0;"></div>
+  <details style="margin-top:6px;"><summary style="cursor:pointer;">Aperçu : lien vless:// et JSON Xray généré</summary>
+    <div class="input-group"><label>Lien vless://</label><input id="vl-out-link" readonly onclick="this.select()"></div>
+    <div class="input-group"><label>v2rayJson</label><textarea id="vl-preview" rows="12" readonly style="font-family:monospace;font-size:11px;"></textarea></div>
+  </details>`;
+}
+
+function kvVlCollect() { const d = {}; KV_VL_KEYS.forEach(k => { d[k] = $(`#srv-${k}`)?.value || ''; }); return d; }
+
+function kvVlBind() {
+  const refresh = () => {
+    try {
+      const r = kvBuildVlessJson(kvVlCollect());
+      $('#vl-preview').value = JSON.stringify(r.cfg, null, 2); $('#vl-out-link').value = r.link;
+      $('#vl-warn').innerHTML = r.warn.map(w => '⚠️ ' + kvVlEsc(w)).join('<br>');
+    } catch (err) { $('#vl-preview').value = ''; $('#vl-out-link').value = ''; $('#vl-warn').textContent = '⚠️ ' + err.message; }
+  };
+  KV_VL_KEYS.forEach(k => { const n = $(`#srv-${k}`); if (n) { n.oninput = refresh; n.onchange = refresh; } });
+  $('#vl-link').oninput = (e) => {
+    const p = kvParseVlessLink(e.target.value); if (!p) return;
+    ['vlUuid', 'vlTarget', 'vlPath', 'vlHost', 'vlSni', 'vlTls'].forEach(k => { const n = $(`#srv-${k}`); if (n) n.value = p[k]; });
+    if (p.name && !$('#srv-name').value) $('#srv-name').value = p.name;
+    showToast('Lien vless importé'); refresh();
+  };
+  refresh();
+}
+
+// Prépare les données à enregistrer pour un serveur VLESS (type V dans la base).
+function kvVlSaveData(data) {
+  const d = kvVlCollect();
+  const r = kvBuildVlessJson(d);
+  Object.assign(data, d, { vlForm: 1, v2rayJson: JSON.stringify(r.cfg, null, 2), vlessLink: r.link });
+  return data;
+}
+
 window.openAddServerModal = () => {
-  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
+  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray (JSON brut)','v2rayJson'], VL:['V2Ray VLESS WS (format DarkTunnel)', KV_VL_KEYS.join(' ')], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
   document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="srv-modal"><div class="modal-content"><div class="modal-header"><h3>Ajouter un serveur</h3><button class="modal-close" onclick="document.getElementById('srv-modal').remove()">✕</button></div><form id="server-form"><div class="grid-2"><div class="input-group"><label>Protocole</label><select id="srv-type"></select></div><div class="input-group"><label>Nom</label><input id="srv-name" required></div><div class="input-group"><label>Pays</label><input id="srv-desc"></div><div class="input-group"><label>Drapeau</label><input id="srv-flag"></div></div><div id="srv-dynamic-fields"></div><button type="submit" class="btn btn-primary" style="width:100%; margin-top:10px;">Enregistrer</button></form></div></div>`;
   const select = $('#srv-type'); Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
   const drawDynamicFields = (values={}) => {
-    const box = $('#srv-dynamic-fields'); box.innerHTML = '<div class="grid-2">';
+    const box = $('#srv-dynamic-fields'); if (select.value === 'VL') { box.innerHTML = kvVlFormHtml(values); kvVlBind(); return; } box.innerHTML = '<div class="grid-2">';
     TYPES[select.value][1].split(' ').forEach(k => { const isBig = /Payload|Json|Headers/.test(k); box.innerHTML += `<div class="input-group"><label>${k}</label>${isBig ? `<textarea id="srv-${k}" rows="3">${values[k]||''}</textarea>` : `<input id="srv-${k}" value="${values[k]||''}">`}</div>`; });
     box.innerHTML += '</div>';
   };
@@ -475,8 +624,8 @@ window.openAddServerModal = () => {
     e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true;
     const data = { MyServer: $('#srv-desc').value, Flag: $('#srv-flag').value };
     TYPES[select.value][1].split(' ').forEach(k => { data[k] = $(`#srv-${k}`)?.value || ''; });
-    if (select.value === 'V') { try { JSON.parse(data.v2rayJson); } catch { btn.disabled = false; return showToast('JSON invalide', 'err'); } }
-    const row = { nom: $('#srv-name').value, type: select.value, data, created_by: state.user.id };
+    if (select.value === 'V') { try { JSON.parse(data.v2rayJson); } catch { btn.disabled = false; return showToast('JSON invalide', 'err'); } } if (select.value === 'VL') { KV_VL_KEYS.forEach(k => delete data[k]); try { kvVlSaveData(data); } catch (err) { btn.disabled = false; return showToast(err.message, 'err'); } }
+    const row = { nom: $('#srv-name').value, type: select.value === 'VL' ? 'V' : select.value, data, created_by: state.user.id };
     const r = await db.from('servers').insert(row);
     btn.disabled = false; if (r.error) return showToast(r.error.message, 'err');
     showToast('Serveur ajouté !'); document.getElementById('srv-modal').remove(); renderConfigs();
@@ -485,11 +634,11 @@ window.openAddServerModal = () => {
 
 window.openEditServerModal = async (id) => {
   const { data: s } = await db.from('servers').select('*').eq('id', id).single();
-  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
+  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray (JSON brut)','v2rayJson'], VL:['V2Ray VLESS WS (format DarkTunnel)', KV_VL_KEYS.join(' ')], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaReceiveWindow'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
   document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="srv-modal"><div class="modal-content"><div class="modal-header"><h3>Modifier un serveur</h3><button class="modal-close" onclick="document.getElementById('srv-modal').remove()">✕</button></div><form id="server-form"><div class="grid-2"><div class="input-group"><label>Protocole</label><select id="srv-type"></select></div><div class="input-group"><label>Nom</label><input id="srv-name" value="${s.nom}" required></div><div class="input-group"><label>Pays</label><input id="srv-desc" value="${s.data?.MyServer||''}"></div><div class="input-group"><label>Drapeau</label><input id="srv-flag" value="${s.data?.Flag||''}"></div></div><div id="srv-dynamic-fields"></div><button type="submit" class="btn btn-primary" style="width:100%; margin-top:10px;">Mettre à jour</button></form></div></div>`;
-  const select = $('#srv-type'); Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k))); select.value = s.type;
+  const select = $('#srv-type'); Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k))); select.value = (s.type === 'V' && s.data?.vlForm) ? 'VL' : s.type;
   const drawDynamicFields = (values={}) => {
-    const box = $('#srv-dynamic-fields'); box.innerHTML = '<div class="grid-2">';
+    const box = $('#srv-dynamic-fields'); if (select.value === 'VL') { box.innerHTML = kvVlFormHtml(values); kvVlBind(); return; } box.innerHTML = '<div class="grid-2">';
     TYPES[select.value][1].split(' ').forEach(k => { const isBig = /Payload|Json|Headers/.test(k); box.innerHTML += `<div class="input-group"><label>${k}</label>${isBig ? `<textarea id="srv-${k}" rows="3">${values[k]||''}</textarea>` : `<input id="srv-${k}" value="${values[k]||''}">`}</div>`; });
     box.innerHTML += '</div>';
   };
@@ -498,8 +647,8 @@ window.openEditServerModal = async (id) => {
     e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true;
     const data = { MyServer: $('#srv-desc').value, Flag: $('#srv-flag').value };
     TYPES[select.value][1].split(' ').forEach(k => { data[k] = $(`#srv-${k}`)?.value || ''; });
-    if (select.value === 'V') { try { JSON.parse(data.v2rayJson); } catch { btn.disabled = false; return showToast('JSON invalide', 'err'); } }
-    const row = { nom: $('#srv-name').value, type: select.value, data };
+    if (select.value === 'V') { try { JSON.parse(data.v2rayJson); } catch { btn.disabled = false; return showToast('JSON invalide', 'err'); } } if (select.value === 'VL') { KV_VL_KEYS.forEach(k => delete data[k]); try { kvVlSaveData(data); } catch (err) { btn.disabled = false; return showToast(err.message, 'err'); } }
+    const row = { nom: $('#srv-name').value, type: select.value === 'VL' ? 'V' : select.value, data };
     const r = await db.from('servers').update(row).eq('id', id);
     btn.disabled = false; if (r.error) return showToast(r.error.message, 'err');
     showToast('Serveur modifié !'); document.getElementById('srv-modal').remove(); renderConfigs();
