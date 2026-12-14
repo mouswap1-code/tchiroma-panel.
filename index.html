@@ -1402,8 +1402,309 @@ window.staffDelete = (uid) => {
   };
 };
 
+// --- PAIEMENTS (Orange Money / MoMo par code USSD + validation par SMS) ---
+ICONS.pay = '<svg class="ico" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line><line x1="6" y1="15" x2="10" y2="15"></line></svg>';
+const payF = (n) => (Number(n) || 0).toLocaleString('fr-FR') + ' F';
+const payRpc = (name, args) => Promise.resolve(db.rpc(name, args)).then(r => r, e => ({ error: e }));
+const PAY_ST = { pending: ['En attente', 'badge-warning'], paid: ['Payée', 'badge-success'], expired: ['Expirée', 'badge-danger'], cancelled: ['Annulée', 'badge-danger'] };
+const PAY_SMS_ST = { matched: ['Utilisé', 'badge-success'], unmatched: ['Non reconnu', 'badge-warning'], ambiguous: ['À départager', 'badge-warning'], ignored: ['Ignoré', ''], duplicate: ['Doublon', ''] };
+const payBadge = (map, s) => { const [l, c] = map[s] || [s, '']; return `<span class="badge ${c}">${kvEsc(l)}</span>`; };
+
+async function renderPay() {
+  $('#page-content').innerHTML = `
+    <div class="page-header"><div><h1>Paiements</h1><p>${state.role === 'admin' ? 'Forfaits, paiements Orange Money / MoMo et revendeurs' : 'Vos ventes par code revendeur'}</p></div><button class="btn btn-glass" onclick="renderPay()">Actualiser</button></div>
+    <div id="pay-body"><p style="color:var(--text-muted);">Chargement...</p></div>`;
+  if (state.role !== 'admin') return renderPaySeller();
+  const [g, sms, orders, staff, srv] = await Promise.all([
+    payRpc('panel_pay_get'), payRpc('panel_pay_sms', { p_status: null }), payRpc('panel_pay_orders', { p_status: null, p_search: null, p_limit: 100 }),
+    payRpc('panel_staff_list'), Promise.resolve(db.from('servers').select('id, nom')).then(r => r, e => ({ error: e }))]);
+  const box = $('#pay-body'); if (!box) return;
+  if (g.error) return box.innerHTML = `<div class="card"><p style="color:var(--danger);">${kvEsc(g.error.message)}</p><p style="color:var(--text-muted); margin-top:8px;">Exécutez le script <b>supabase_paiement.sql</b> dans Supabase (SQL Editor).</p></div>`;
+  const d = g.data, s = d.settings, st = d.stats || {};
+  window.__payData = { d, sms: sms.data || [], orders: orders.data || [], staff: (staff.data || []).filter(a => a.role === 'revendeur'), servers: srv.data || [] };
+  const todo = window.__payData.sms.filter(x => x.status === 'unmatched' || x.status === 'ambiguous');
+  const base = 'https://qstexkucbgveakncwlmt.supabase.co';
+  const bodyTpl = `{"p_secret":"${s.sms_secret}","p_from":"%from%","p_text":"%text%"}`;
+  box.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-icon green">${ICONS.pay}</div><div class="kpi-value">${payF(st.today)}</div><div class="kpi-label">Aujourd'hui (${st.count_today || 0} vente(s))</div></div>
+      <div class="kpi-card"><div class="kpi-icon blue">${ICONS.pay}</div><div class="kpi-value">${payF(st.month)}</div><div class="kpi-label">Ce mois</div></div>
+      <div class="kpi-card"><div class="kpi-icon red">${ICONS.ban}</div><div class="kpi-value">${todo.length + (st.payouts_todo || 0)}</div><div class="kpi-label">${todo.length} SMS à vérifier · ${st.payouts_todo || 0} versement(s) demandé(s)</div></div>
+    </div>
+
+    ${todo.length ? `<div class="card" style="margin-bottom:24px; border-color:rgba(240,163,94,.5);">
+      <div class="card-header"><h3>⚠️ SMS à vérifier</h3></div>
+      <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Paiements reçus qui n'ont pas pu être reliés tout seuls à une commande. Choisissez la bonne commande.</p>
+      ${todo.map(x => `<div class="list-item"><div class="item-info"><p>${payF(x.amount)} · ${kvEsc(x.payer_name || x.phone || 'client inconnu')} ${payBadge(PAY_SMS_ST, x.status)}</p><small>${kvEsc(x.body)}</small><small style="display:block;">${kvDateTime(x.received_at)}${x.txn_id ? ' · ' + kvEsc(x.txn_id) : ''}</small></div>
+        <div class="item-actions"><button class="btn btn-sm btn-primary" onclick="payAssign(${x.id})">Attribuer</button><button class="btn btn-sm btn-glass" onclick="payIgnoreSms(${x.id})">Ignorer</button></div></div>`).join('')}
+    </div>` : ''}
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>Forfaits en vente</h3><button class="btn btn-sm btn-primary" onclick="payPlanModal()">${ICONS.plus} Ajouter</button></div>
+      ${d.plans.length ? d.plans.map(p => `<div class="list-item"><div class="item-info"><p>${kvEsc(p.nom)} · <b style="color:var(--gold-text)">${payF(p.prix)}</b> ${p.actif ? '' : '<span class="badge badge-danger">Masqué</span>'}</p><small>${p.quota_go ? fmtGo(p.quota_go) : 'Illimité'} · ${p.jours} jour(s) · ${(p.server_ids || []).map(id => kvEsc((window.__payData.servers.find(v => String(v.id) === String(id)) || {}).nom || ('#' + id))).join(', ')}</small></div>
+        <div class="item-actions"><button class="btn btn-sm btn-glass" onclick="payPlanModal(${p.id})">Modifier</button><button class="btn btn-sm btn-danger" onclick="payPlanDelete(${p.id})">Suppr.</button></div></div>`).join('') : '<p style="color:var(--text-muted);">Aucun forfait. Ajoutez-en un pour que les clients puissent acheter.</p>'}
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>Commandes</h3></div>
+      <div class="opt-row" style="margin-bottom:12px;"><div class="input-group" style="margin:0; flex:2;"><input type="search" id="pay-search" placeholder="Numéro, code, référence, ID Orange..."></div><div class="input-group" style="margin:0;"><select id="pay-filter"><option value="">Toutes</option><option value="paid">Payées</option><option value="pending">En attente</option><option value="expired">Expirées</option><option value="cancelled">Annulées</option></select></div></div>
+      <div id="pay-orders"></div>
+    </div>
+
+    ${(() => { const req = (d.payouts || []).filter(x => x.status === 'requested'); return req.length ? `<div class="card" style="margin-bottom:24px; border-color:rgba(61,220,151,.5);">
+      <div class="card-header"><h3>💸 Demandes de versement</h3></div>
+      <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Envoyez l'argent par Orange Money ou MoMo au numéro indiqué, puis cliquez « Payé » et collez la référence du transfert.</p>
+      ${req.map(x => `<div class="list-item"><div class="item-info"><p><b style="color:var(--gold-text)">${payF(x.montant)}</b> → ${kvEsc(x.ref_code || '')} · ${x.operator === 'momo' ? 'MoMo' : 'Orange'} <b>${kvEsc(x.phone)}</b></p><small>${fmtGo(x.go)} vendus · ${x.ventes} vente(s) · demandé le ${kvDateTime(x.created_at)}</small></div>
+        <div class="item-actions"><button class="btn btn-sm btn-primary" onclick="payPayoutDone(${x.id}, ${x.montant}, '${kvEsc(x.phone)}')">Payé</button><button class="btn btn-sm btn-glass" onclick="payPayoutReject(${x.id})">Refuser</button></div></div>`).join('')}
+    </div>` : ''; })()}
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>Revendeurs</h3><button class="btn btn-sm btn-primary" onclick="paySellerModal()">${ICONS.plus} Ajouter</button></div>
+      <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Commission à vie : un client amené par un revendeur (lien, QR ou code) lui reste attaché, et chacun de ses achats lui rapporte sa commission.</p>
+      ${d.sellers.length ? d.sellers.map(x => { const a = window.__payData.staff.find(t => t.user_id === x.user_id) || {}; return `<div class="list-item"><div class="item-info"><p>${kvEsc(a.nom || a.email || x.user_id)} · code <b style="color:var(--gold-text)">${kvEsc(x.ref_code)}</b> ${x.actif ? '' : '<span class="badge badge-danger">Désactivé</span>'}</p><small>${+x.per_go ? payF(x.per_go) + ' / Go' : ''}${+x.per_go && +x.commission_pct ? ' + ' : ''}${+x.commission_pct ? x.commission_pct + ' %' : ''} · versement dès ${fmtGo(x.min_payout_go)} · ${x.clients} client(s) · ${fmtGo(x.go_total)} vendus</small><small style="display:block;">Pas encore versé : <b>${payF(x.du)}</b> (${fmtGo(x.go_dispo)} disponibles pour une demande)</small></div>
+        <div class="item-actions"><button class="btn btn-sm btn-glass" onclick="paySellerModal('${x.user_id}')">Modifier</button></div></div>`; }).join('') : '<p style="color:var(--text-muted);">Aucun revendeur avec code.</p>'}
+      ${(d.payouts || []).some(x => x.status !== 'requested') ? `<details style="margin-top:12px;"><summary style="cursor:pointer; color:var(--text-muted);">Historique des versements</summary>${(d.payouts || []).filter(x => x.status !== 'requested').map(x => `<div class="list-item"><div class="item-info"><p>${payF(x.montant)} → ${kvEsc(x.ref_code || '')} ${x.status === 'paid' ? '<span class="badge badge-success">Payé</span>' : '<span class="badge badge-danger">Refusé</span>'}</p><small>${kvDateTime(x.paid_at || x.created_at)} · ${kvEsc(x.phone)}${x.txn_ref ? ' · réf. ' + kvEsc(x.txn_ref) : ''}${x.note ? ' · ' + kvEsc(x.note) : ''}</small></div></div>`).join('')}</details>` : ''}
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3>Réglages du paiement</h3></div>
+      <form id="pay-set">
+        <div class="input-group"><label class="switch"><input type="checkbox" id="ps-on" ${s.enabled ? 'checked' : ''}><span class="track"></span><span>Paiement dans l'appli activé</span></label></div>
+        <div class="grid-2">
+          <div class="input-group"><label>Code USSD Orange Money</label><input id="ps-om" value="${kvEsc(s.om_ussd)}" placeholder="#150*46*3848123*{montant}*2#"></div>
+          <div class="input-group"><label>Code USSD MTN MoMo (vide = pas de MoMo)</label><input id="ps-momo" value="${kvEsc(s.momo_ussd)}" placeholder="*126*...*{montant}#"></div>
+          <div class="input-group"><label>Expéditeurs SMS Orange acceptés</label><input id="ps-oms" value="${kvEsc(s.om_senders)}"></div>
+          <div class="input-group"><label>Expéditeurs SMS MoMo acceptés</label><input id="ps-mms" value="${kvEsc(s.momo_senders)}"></div>
+          <div class="input-group"><label>Mes numéros marchands (séparés par des virgules)</label><input id="ps-mp" value="${kvEsc(s.merchant_phones)}" placeholder="69XXXXXXX"></div>
+          <div class="input-group"><label>Délai pour payer (minutes)</label><input type="number" id="ps-min" min="5" max="240" value="${s.match_minutes}"></div>
+          <div class="input-group"><label>Frais tolérés (%)</label><input type="number" id="ps-fee" min="0" max="20" step="0.5" value="${s.fee_pct}"></div>
+        </div>
+        <p style="color:var(--text-muted); font-size:12px; margin-bottom:12px;"><b>{montant}</b> est remplacé par le prix du forfait choisi. Utilisez ce code marchand uniquement pour le VPN : tout paiement reçu dessus est relié à une commande.</p>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer</button>
+      </form>
+      <div style="margin-top:22px; padding-top:18px; border-top:1px solid var(--glass-border);">
+        <h3 style="margin-bottom:8px;">📲 Appli de transfert de SMS (sur le téléphone qui reçoit les paiements)</h3>
+        <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Installez « SMS to URL Forwarder » (F-Droid ou Play Store), puis créez une règle avec ces valeurs :</p>
+        <div class="input-group"><label>Expéditeur (filtre)</label><input readonly value="OrangeMoney"></div>
+        <div class="input-group"><label>URL (méthode POST)</label><div class="opt-row"><input readonly id="ps-url" value="${base}/rest/v1/rpc/pay_sms_in" style="flex:2;"><button type="button" class="btn btn-glass" onclick="payCopy('ps-url')">Copier</button></div></div>
+        <div class="input-group"><label>En-têtes (headers)</label><div class="opt-row"><textarea readonly id="ps-hdr" rows="2" style="flex:2;">{"apikey":"sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX","Content-Type":"application/json"}</textarea><button type="button" class="btn btn-glass" onclick="payCopy('ps-hdr')">Copier</button></div></div>
+        <div class="input-group"><label>Modèle du message (payload)</label><div class="opt-row"><textarea readonly id="ps-body" rows="2" style="flex:2;">${kvEsc(bodyTpl)}</textarea><button type="button" class="btn btn-glass" onclick="payCopy('ps-body')">Copier</button></div></div>
+        <button type="button" class="btn btn-danger btn-sm" onclick="payNewSecret()">Changer le mot de passe SMS</button>
+      </div>
+    </div>`;
+
+  $('#pay-set').onsubmit = async (e) => {
+    e.preventDefault();
+    const { error } = await payRpc('panel_pay_settings_save', { p: { enabled: $('#ps-on').checked, om_ussd: $('#ps-om').value.trim(), momo_ussd: $('#ps-momo').value.trim(), om_senders: $('#ps-oms').value, momo_senders: $('#ps-mms').value, merchant_phones: $('#ps-mp').value, match_minutes: +$('#ps-min').value || 30, fee_pct: +$('#ps-fee').value || 0 } });
+    if (error) return showToast(error.message, 'err');
+    showToast('Réglages enregistrés'); renderPay();
+  };
+  const drawOrders = async () => {
+    const q = $('#pay-search').value.trim(), f = $('#pay-filter').value;
+    const { data, error } = await payRpc('panel_pay_orders', { p_status: f || null, p_search: q || null, p_limit: 100 });
+    const el = $('#pay-orders'); if (!el) return;
+    if (error) return el.innerHTML = `<p style="color:var(--danger);">${kvEsc(error.message)}</p>`;
+    window.__payData.orders = data || [];
+    el.innerHTML = payOrdersHtml(data || [], true);
+  };
+  $('#pay-orders').innerHTML = payOrdersHtml(window.__payData.orders, true);
+  let t; $('#pay-search').oninput = () => { clearTimeout(t); t = setTimeout(drawOrders, 350); };
+  $('#pay-filter').onchange = drawOrders;
+}
+
+function payOrdersHtml(list, admin) {
+  if (!list.length) return '<p style="color:var(--text-muted);">Aucune commande.</p>';
+  return list.map(o => `<div class="list-item"><div class="item-info">
+      <p>${kvEsc(o.plan_nom)} · <b style="color:var(--gold-text)">${payF(o.prix)}</b> ${payBadge(PAY_ST, o.status)} ${o.is_new ? '<span class="badge">Nouveau client</span>' : (o.status === 'paid' ? '<span class="badge">Recharge</span>' : '')}</p>
+      <small>${o.operator === 'om' ? 'Orange' : 'MoMo'} ${kvEsc(o.phone)}${o.payer_name ? ' · ' + kvEsc(o.payer_name) : ''} · ${kvDateTime(o.created_at)}${o.seller ? ' · revendeur ' + kvEsc(o.seller) + ' (' + payF(o.commission) + ')' : ''}</small>
+      <small style="display:block;">${kvEsc(o.ref)}${o.txn_id ? ' · ' + kvEsc(o.txn_id) : ''}${o.result_code ? ' · code ' + kvEsc(o.result_code) : ''}${o.note ? ' · ' + kvEsc(o.note) : ''}</small></div>
+      ${admin && o.status !== 'paid' ? `<div class="item-actions"><button class="btn btn-sm btn-primary" onclick="payValidate(${o.id})">Valider</button>${o.status === 'pending' ? `<button class="btn btn-sm btn-glass" onclick="payCancel(${o.id})">Annuler</button>` : ''}</div>` : ''}</div>`).join('');
+}
+
+window.payCopy = (id) => { const el = document.getElementById(id); navigator.clipboard.writeText(el.value).then(() => showToast('Copié'), () => { el.select(); document.execCommand('copy'); showToast('Copié'); }); };
+
+window.payNewSecret = async () => {
+  if (!confirm('Changer le mot de passe ? Il faudra mettre à jour l\'appli de transfert de SMS.')) return;
+  const { error } = await payRpc('panel_pay_settings_save', { p: { new_secret: true } });
+  if (error) return showToast(error.message, 'err');
+  showToast('Nouveau mot de passe créé'); renderPay();
+};
+
+window.payPlanModal = (id) => {
+  const p = (window.__payData.d.plans || []).find(x => x.id === id) || { nom: '', description: '', prix: '', quota_go: '', seller_go: '', jours: 30, server_ids: [], actif: true, ordre: 0 };
+  const chosen = (p.server_ids || []).map(String);
+  const srvHtml = window.__payData.servers.map(v => `<div class="server-config-item"><label class="srv-check"><input type="checkbox" class="pp-srv" value="${v.id}" ${chosen.includes(String(v.id)) ? 'checked' : ''}><span>${kvEsc(v.nom)}</span></label></div>`).join('');
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="pp-modal"><div class="modal-content"><div class="modal-header"><h3>${id ? 'Modifier' : 'Nouveau'} forfait</h3><button class="modal-close" onclick="document.getElementById('pp-modal').remove()">✕</button></div>
+    <form id="pp-form">
+      <div class="input-group"><label>Nom affiché</label><input id="pp-nom" value="${kvEsc(p.nom)}" placeholder="Ex : 10 Go · 30 jours" required></div>
+      <div class="grid-2">
+        <div class="input-group"><label>Prix (FCFA)</label><input type="number" id="pp-prix" min="50" step="1" value="${p.prix}" required></div>
+        <div class="input-group"><label>Go par serveur (vide = illimité)</label><input type="number" id="pp-go" min="0" step="0.1" value="${p.quota_go ?? ''}"></div>
+        <div class="input-group"><label>Durée (jours)</label><input type="number" id="pp-jours" min="1" step="1" value="${p.jours}" required></div>
+        <div class="input-group"><label>Ordre d'affichage</label><input type="number" id="pp-ordre" step="1" value="${p.ordre || 0}"></div>
+        <div class="input-group"><label>Go comptés au revendeur (vide = Go du forfait)</label><input type="number" id="pp-sgo" min="0" step="0.1" value="${p.seller_go ?? ''}" placeholder="Ex : 20 pour un forfait illimité"></div>
+      </div>
+      <div class="input-group"><label>Description (facultatif)</label><input id="pp-desc" value="${kvEsc(p.description)}" placeholder="Ex : Idéal pour WhatsApp et Facebook"></div>
+      <div class="input-group"><label>Serveurs inclus</label><div>${srvHtml}</div></div>
+      <div class="input-group"><label class="check-line"><input type="checkbox" id="pp-actif" ${p.actif ? 'checked' : ''}> Visible dans l'appli</label></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer</button>
+    </form></div></div>`;
+  $('#pp-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const server_ids = [...document.querySelectorAll('.pp-srv:checked')].map(c => +c.value);
+    const { error } = await payRpc('panel_pay_plan_save', { p: { id: id || null, nom: $('#pp-nom').value, description: $('#pp-desc').value, prix: +$('#pp-prix').value, quota_go: $('#pp-go').value === '' ? '' : $('#pp-go').value, jours: +$('#pp-jours').value, ordre: +$('#pp-ordre').value || 0, seller_go: $('#pp-sgo').value, actif: $('#pp-actif').checked, server_ids } });
+    if (error) return showToast(error.message, 'err');
+    document.getElementById('pp-modal').remove(); showToast('Forfait enregistré'); renderPay();
+  };
+};
+
+window.payPlanDelete = async (id) => {
+  if (!confirm('Supprimer ce forfait ? Les commandes déjà faites sont gardées.')) return;
+  const { error } = await payRpc('panel_pay_plan_delete', { p_id: id });
+  if (error) return showToast(error.message, 'err');
+  showToast('Forfait supprimé'); renderPay();
+};
+
+window.payValidate = async (id, smsId) => {
+  const o = window.__payData.orders.find(x => x.id === id) || {};
+  if (!confirm(`Créditer la commande ${o.ref || ''} (${payF(o.prix)}) ? Faites-le seulement si l'argent est bien arrivé.`)) return;
+  const { data, error } = await payRpc('panel_pay_validate', { p_order_id: id, p_sms_id: smsId || null, p_txn: null });
+  if (error) return showToast(error.message, 'err');
+  document.getElementById('as-modal')?.remove();
+  showToast(data && data.is_new ? `Code créé : ${data.code}` : 'Go ajoutés au client'); renderPay();
+};
+
+window.payCancel = async (id) => {
+  if (!confirm('Annuler cette commande ?')) return;
+  const { error } = await payRpc('panel_pay_cancel', { p_order_id: id });
+  if (error) return showToast(error.message, 'err');
+  showToast('Commande annulée'); renderPay();
+};
+
+window.payIgnoreSms = async (id) => {
+  const { error } = await payRpc('panel_pay_sms_ignore', { p_sms_id: id });
+  if (error) return showToast(error.message, 'err');
+  renderPay();
+};
+
+window.payAssign = async (smsId) => {
+  const sms = window.__payData.sms.find(x => x.id === smsId) || {};
+  const { data } = await payRpc('panel_pay_orders', { p_status: null, p_search: null, p_limit: 200 });
+  const near = (data || []).filter(o => o.status !== 'paid' && o.status !== 'cancelled' && (!sms.amount || (o.prix >= sms.amount && o.prix <= sms.amount * 1.2)));
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="as-modal"><div class="modal-content"><div class="modal-header"><h3>Attribuer ce paiement</h3><button class="modal-close" onclick="document.getElementById('as-modal').remove()">✕</button></div>
+    <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">${kvEsc(sms.body || '')}</p>
+    ${near.length ? near.map(o => `<div class="list-item"><div class="item-info"><p>${kvEsc(o.plan_nom)} · ${payF(o.prix)} ${payBadge(PAY_ST, o.status)}</p><small>${kvEsc(o.phone)} · ${kvDateTime(o.created_at)} · ${kvEsc(o.ref)}</small></div><div class="item-actions"><button class="btn btn-sm btn-primary" onclick="payValidate(${o.id}, ${smsId})">Choisir</button></div></div>`).join('') : '<p style="color:var(--text-muted);">Aucune commande non payée avec ce montant.</p>'}
+  </div></div>`;
+};
+
+window.paySellerModal = (uid) => {
+  const x = (window.__payData.d.sellers || []).find(s => s.user_id === uid) || { ref_code: '', commission_pct: 0, per_go: 50, min_payout_go: 100, min_payout_amount: 0, actif: true };
+  const opts = window.__payData.staff.map(a => `<option value="${a.user_id}" ${a.user_id === uid ? 'selected' : ''}>${kvEsc(a.nom || a.email)}</option>`).join('');
+  if (!opts) return showToast('Créez d\'abord un compte revendeur (page Comptes).', 'err');
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="sl-modal"><div class="modal-content"><div class="modal-header"><h3>Revendeur</h3><button class="modal-close" onclick="document.getElementById('sl-modal').remove()">✕</button></div>
+    <form id="sl-form">
+      <div class="input-group"><label>Compte revendeur</label><select id="sl-user" ${uid ? 'disabled' : ''}>${opts}</select></div>
+      <div class="input-group"><label>Code revendeur (dans son lien et son QR code)</label><input id="sl-code" value="${kvEsc(x.ref_code)}" placeholder="Ex : MOUST" required></div>
+      <div class="grid-2">
+        <div class="input-group"><label>Gain par Go vendu (F)</label><input type="number" id="sl-go" min="0" step="1" value="${x.per_go}"></div>
+        <div class="input-group"><label>+ Pourcentage du prix (%)</label><input type="number" id="sl-pct" min="0" max="100" step="0.5" value="${x.commission_pct}"></div>
+        <div class="input-group"><label>Versement possible dès (Go vendus)</label><input type="number" id="sl-min" min="0" step="1" value="${x.min_payout_go}"></div>
+        <div class="input-group"><label>Et au moins (F, 0 = pas de minimum)</label><input type="number" id="sl-mina" min="0" step="100" value="${x.min_payout_amount}"></div>
+      </div>
+      <p id="sl-ex" style="color:var(--text-muted); font-size:12px; margin-bottom:12px;"></p>
+      <div class="input-group"><label class="check-line"><input type="checkbox" id="sl-on" ${x.actif ? 'checked' : ''}> Code actif</label></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer</button>
+    </form></div></div>`;
+  const ex = () => { const g = +$('#sl-min').value || 0, pg = +$('#sl-go').value || 0; $('#sl-ex').textContent = `Exemple : ${g} Go vendus × ${pg} F = ${payF(g * pg)} (+ le pourcentage s'il y en a un). Il pourra alors demander son versement.`; };
+  ['sl-go', 'sl-min'].forEach(i => $('#' + i).oninput = ex); ex();
+  $('#sl-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const { error } = await payRpc('panel_pay_seller_save', { p: { user_id: uid || $('#sl-user').value, ref_code: $('#sl-code').value.trim(), per_go: $('#sl-go').value, commission_pct: $('#sl-pct').value, min_payout_go: $('#sl-min').value, min_payout_amount: $('#sl-mina').value, actif: $('#sl-on').checked } });
+    if (error) return showToast(error.message, 'err');
+    document.getElementById('sl-modal').remove(); showToast('Revendeur enregistré'); renderPay();
+  };
+};
+
+window.payPayoutDone = async (id, montant, phone) => {
+  const ref = prompt(`Après avoir envoyé ${payF(montant)} au ${phone}, collez la référence du transfert (facultatif) :`, '');
+  if (ref === null) return;
+  const { error } = await payRpc('panel_pay_payout_done', { p_id: id, p_ref: ref });
+  if (error) return showToast(error.message, 'err');
+  showToast('Versement enregistré'); renderPay();
+};
+
+window.payPayoutReject = async (id) => {
+  const note = prompt('Raison du refus (le revendeur la verra) :', 'Numéro incorrect');
+  if (note === null) return;
+  const { error } = await payRpc('panel_pay_payout_reject', { p_id: id, p_note: note });
+  if (error) return showToast(error.message, 'err');
+  showToast('Demande refusée'); renderPay();
+};
+
+const payLink = (code) => `${location.origin}${location.pathname.replace(/[^/]*$/, '')}r/?c=${encodeURIComponent(code)}`;
+
+async function renderPaySeller() {
+  const [m, o] = await Promise.all([payRpc('panel_pay_my'), payRpc('panel_pay_orders', { p_status: 'paid', p_search: null, p_limit: 100 })]);
+  const box = $('#pay-body'); if (!box) return;
+  if (m.error) return box.innerHTML = `<div class="card"><p style="color:var(--danger);">${kvEsc(m.error.message)}</p></div>`;
+  const d = m.data || {};
+  if (!d.ref_code) return box.innerHTML = '<div class="card"><p style="color:var(--text-muted);">Vous n\'avez pas encore de code revendeur. Demandez-le à l\'administrateur.</p></div>';
+  const link = payLink(d.ref_code);
+  const goMin = +d.min_payout_go || 0, goNow = +d.go_dispo || 0, pct = goMin ? Math.min(100, Math.round(goNow * 100 / goMin)) : 100;
+  const ready = goNow >= goMin && +d.dispo > 0 && +d.dispo >= (+d.min_payout_amount || 0) && !(+d.en_cours);
+  const share = `🔐 KAMER VPN : internet sans limite. Achetez votre forfait directement dans l'appli avec Orange Money, activation automatique. Mon lien : ${link}`;
+  const gain = [+d.per_go ? payF(d.per_go) + ' par Go vendu' : '', +d.commission_pct ? d.commission_pct + ' % du prix' : ''].filter(Boolean).join(' + ');
+  box.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi-card"><div class="kpi-icon green">${ICONS.pay}</div><div class="kpi-value">${payF(d.dispo)}</div><div class="kpi-label">Disponible à retirer</div></div>
+      <div class="kpi-card"><div class="kpi-icon blue">${ICONS.clients}</div><div class="kpi-value">${d.clients}</div><div class="kpi-label">Clients attachés à vie · ${d.ventes} vente(s)</div></div>
+      <div class="kpi-card"><div class="kpi-icon blue">${ICONS.pay}</div><div class="kpi-value">${payF(d.verse)}</div><div class="kpi-label">Déjà reçu${+d.en_cours ? ' · ' + payF(d.en_cours) + ' en cours' : ''}</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>💸 Mon versement</h3></div>
+      <p style="color:var(--text-muted); font-size:13px; margin-bottom:10px;">Vous gagnez <b style="color:var(--gold-text)">${gain || '—'}</b>. Versement possible dès <b>${fmtGo(goMin)}</b> vendus${+d.min_payout_amount ? ` et ${payF(d.min_payout_amount)}` : ''}.</p>
+      <div style="height:12px; border-radius:999px; background:rgba(255,255,255,.08); overflow:hidden; margin-bottom:6px;"><div style="height:100%; width:${pct}%; background:linear-gradient(90deg,#D9A441,#3DDC97);"></div></div>
+      <p style="font-size:13px; margin-bottom:14px;"><b>${fmtGo(goNow)}</b> / ${fmtGo(goMin)} vendus depuis votre dernier versement</p>
+      <div class="opt-row" style="margin-bottom:10px;">
+        <div class="input-group" style="margin:0; min-width:140px;"><select id="po-op"><option value="om" ${d.payout_operator !== 'momo' ? 'selected' : ''}>Orange Money</option><option value="momo" ${d.payout_operator === 'momo' ? 'selected' : ''}>MTN MoMo</option></select></div>
+        <div class="input-group" style="margin:0; flex:2;"><input id="po-ph" value="${kvEsc(d.payout_phone || '')}" placeholder="Numéro où recevoir l'argent" inputmode="tel"></div>
+        <button class="btn btn-glass" onclick="payMyPhone()">Enregistrer</button>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" ${ready ? '' : 'disabled'} onclick="payRequest()">${+d.en_cours ? 'Demande en cours de paiement…' : ready ? `Demander mon versement de ${payF(d.dispo)}` : `Encore ${fmtGo(Math.max(0, goMin - goNow))} à vendre`}</button>
+      ${(d.payouts || []).length ? `<details style="margin-top:12px;"><summary style="cursor:pointer; color:var(--text-muted);">Mes versements</summary>${d.payouts.map(x => `<div class="list-item"><div class="item-info"><p>${payF(x.montant)} ${x.status === 'paid' ? '<span class="badge badge-success">Reçu</span>' : x.status === 'rejected' ? '<span class="badge badge-danger">Refusé</span>' : '<span class="badge badge-warning">En cours</span>'}</p><small>${kvDateTime(x.paid_at || x.created_at)} · ${fmtGo(x.go)} · ${kvEsc(x.phone)}${x.txn_ref ? ' · réf. ' + kvEsc(x.txn_ref) : ''}${x.note ? ' · ' + kvEsc(x.note) : ''}</small></div></div>`).join('')}</details>` : ''}
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>🔗 Mon lien revendeur</h3></div>
+      <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Partagez ce lien ou ce QR code. Le client qui l'ouvre a votre code <b style="color:var(--gold-text)">${kvEsc(d.ref_code)}</b> rempli tout seul, et <b>tous ses achats, pour toujours</b>, vous rapportent votre commission.</p>
+      <div id="po-qr" style="display:flex; justify-content:center; margin-bottom:12px;"></div>
+      <div class="opt-row" style="margin-bottom:10px;"><div class="input-group" style="margin:0; flex:2;"><input readonly id="po-link" value="${kvEsc(link)}"></div><button class="btn btn-glass" onclick="payCopy('po-link')">Copier</button></div>
+      <div class="opt-row"><a class="btn btn-primary" style="flex:1; text-align:center;" target="_blank" href="https://wa.me/?text=${encodeURIComponent(share)}">Partager sur WhatsApp</a><button class="btn btn-glass" onclick="payQrDownload('${kvEsc(d.ref_code)}')">Télécharger le QR</button></div>
+    </div>
+
+    <div class="card"><div class="card-header"><h3>Mes ventes</h3></div>${payOrdersHtml(o.data || [], false)}</div>`;
+  try { const cv = KvQR.toCanvas(link, 520); if (cv) { cv.style.width = '220px'; cv.style.height = '220px'; cv.style.background = '#fff'; cv.style.borderRadius = '12px'; cv.id = 'po-qr-cv'; $('#po-qr').append(cv); } } catch (e) {}
+}
+
+window.payQrDownload = (code) => { const cv = document.getElementById('po-qr-cv'); if (!cv) return; const a = document.createElement('a'); a.download = `KAMER-VPN-${code}.png`; a.href = cv.toDataURL('image/png'); a.click(); };
+
+window.payMyPhone = async () => {
+  const { error } = await payRpc('panel_pay_my_phone', { p_phone: $('#po-ph').value, p_operator: $('#po-op').value });
+  if (error) return showToast(error.message, 'err');
+  showToast('Numéro enregistré'); renderPay();
+};
+
+window.payRequest = async () => {
+  if (!confirm('Envoyer votre demande de versement à l\'administrateur ?')) return;
+  const { data, error } = await payRpc('panel_pay_payout_request');
+  if (error) return showToast(error.message, 'err');
+  showToast(`Demande envoyée : ${payF(data.montant)}`); renderPay();
+};
+window.renderPay = renderPay;
+
 // --- ROUTEUR ---
-const routes = { dashboard: { label: 'Tableau de bord', icon: ICONS.dashboard, render: renderDashboard }, devices: { label: 'Appareils', icon: ICONS.devices, render: renderDevices }, configs: { label: 'Configurations', icon: ICONS.configs, render: renderConfigs, adminOnly: true }, clients: { label: 'Gestion Clients', icon: ICONS.clients, render: renderClients }, free: { label: 'Forfait gratuit', icon: ICONS.gift, render: renderFree, adminOnly: true }, app: { label: 'Application', icon: ICONS.configs, render: renderAppPage, adminOnly: true }, admin: { label: 'Comptes', icon: ICONS.admin, render: renderAdmin, adminOnly: true } };
+const routes = { dashboard: { label: 'Tableau de bord', icon: ICONS.dashboard, render: renderDashboard }, devices: { label: 'Appareils', icon: ICONS.devices, render: renderDevices }, configs: { label: 'Configurations', icon: ICONS.configs, render: renderConfigs, adminOnly: true }, clients: { label: 'Gestion Clients', icon: ICONS.clients, render: renderClients }, free: { label: 'Forfait gratuit', icon: ICONS.gift, render: renderFree, adminOnly: true }, app: { label: 'Application', icon: ICONS.configs, render: renderAppPage, adminOnly: true }, pay: { label: 'Paiements', icon: ICONS.pay, render: renderPay }, admin: { label: 'Comptes', icon: ICONS.admin, render: renderAdmin, adminOnly: true } };
 function navigate(page) {
   if (!routes[page]) return; if (routes[page].adminOnly && state.role !== 'admin') return showToast('Accès refusé', 'err');
   state.currentPage = page;
