@@ -1677,7 +1677,8 @@ window.botSetup = async () => {
     if (!me) { const r = await payRpc('panel_pay_tg_result', { p_id: data.me }); if (r.data && r.data.done) me = r.data; }
   }
   if (me && me.status === 200) {
-    try { const u = JSON.parse(me.content).result.username; if (u) await payRpc('panel_bot_save', { p: { username: u } }); } catch (e) {}
+    const mu = /"username"\s*:\s*"([A-Za-z0-9_]+)"/.exec(me.content || '');
+    if (mu) await payRpc('panel_bot_save', { p: { username: mu[1] } });
   }
   if (hook && hook.status === 200) { showToast('Bot connecté ✅'); renderPay(); }
   else { out.style.color = 'var(--danger)'; out.textContent = '❌ ' + (hook ? (hook.content || hook.error || 'Erreur Telegram') : 'Pas de réponse de Telegram. Vérifie le jeton du bot puis réessaie.'); }
