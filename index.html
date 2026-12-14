@@ -1660,9 +1660,16 @@ async function botDraw() {
     <div class="input-group"><label>Lien de téléchargement de l'appli (donné aux clients des revendeurs)</label><div class="opt-row"><div class="input-group" style="margin:0; flex:2;"><input id="bot-app" value="${kvEsc(b.app_url || '')}"></div><button class="btn btn-glass" onclick="botSaveApp()">OK</button></div></div>
     <label class="check-line" style="margin-bottom:16px;"><input type="checkbox" ${b.enabled ? 'checked' : ''} onchange="botToggle(this.checked)"> Bot actif</label>
     <div class="card-header" style="padding:0; margin:6px 0 10px;"><h3 style="font-size:16px;">📦 Packs revendeur</h3><button class="btn btn-sm btn-primary" onclick="botPackModal()">${ICONS.plus} Ajouter</button></div>
-    ${b.packs.length ? b.packs.map(p => `<div class="list-item"><div class="item-info"><p>${kvEsc(p.nom)} · <b style="color:var(--gold-text)">${payF(p.prix)}</b> ${p.actif ? '' : '<span class="badge badge-danger">Masqué</span>'}</p><small>Stock ${fmtGo(p.stock_go)} · commission à vie ${payF(p.per_go)} / Go${p.description ? ' · ' + kvEsc(p.description) : ''}</small></div>
+    ${b.packs.length ? b.packs.map(p => `<div class="list-item"><div class="item-info"><p>${kvEsc(p.nom)} · <b style="color:var(--gold-text)">${payF(p.prix)}</b> ${p.actif ? '' : '<span class="badge badge-danger">Masqué</span>'}</p><small>Stock ${fmtGo(p.stock_go)} · commission à vie ${payF(p.per_go)} / Go${p.description ? ' · ' + kvEsc(p.description) : ''}</small><small style="display:block; margin-top:4px;">🖥 ${botSrvNames(p.servers)}</small></div>
       <div class="item-actions"><button class="btn btn-sm btn-glass" onclick="botPackModal(${p.id})">Modifier</button><button class="btn btn-sm btn-danger" onclick="botPackDelete(${p.id})">Suppr.</button></div></div>`).join('') : '<p style="color:var(--text-muted);">Aucun pack. Ajoute au moins un pack pour que les revendeurs puissent s\'inscrire.</p>'}
     ${(b.errors || []).length ? `<details style="margin-top:12px;"><summary style="cursor:pointer; color:var(--text-muted);">Dernières erreurs du bot</summary>${b.errors.map(e => `<small style="display:block; margin-top:6px;">${kvDateTime(e.at)} · ${kvEsc(e.info)}</small>`).join('')}</details>` : ''}`;
+}
+
+function botServers() { return ((window.__payData || {}).servers || window.__kvServers || []); }
+function botSrvNames(ids) {
+  if (!Array.isArray(ids) || !ids.length) return '<b style="color:var(--danger)">Tous les serveurs</b>';
+  const n = ids.map(id => (botServers().find(x => String(x.id) === String(id)) || {}).nom).filter(Boolean);
+  return n.length ? kvEsc(n.join(', ')) : ids.length + ' serveur(s)';
 }
 
 window.botSetup = async () => {
@@ -1686,7 +1693,10 @@ window.botSetup = async () => {
 window.botToggle = async (on) => { const { error } = await payRpc('panel_bot_save', { p: { enabled: on } }); if (error) return showToast(error.message, 'err'); showToast(on ? 'Bot activé' : 'Bot éteint'); botDraw(); };
 window.botSaveApp = async () => { const { error } = await payRpc('panel_bot_save', { p: { app_url: $('#bot-app').value } }); if (error) return showToast(error.message, 'err'); showToast('Lien enregistré'); };
 window.botPackModal = (id) => {
-  const p = ((window.__bot || {}).packs || []).find(x => x.id === id) || { nom: '', description: '', prix: '', stock_go: '', per_go: 50, actif: true, ordre: 0 };
+  const p = ((window.__bot || {}).packs || []).find(x => x.id === id) || { nom: '', description: '', prix: '', stock_go: '', per_go: 50, actif: true, ordre: 0, servers: [] };
+  const all = botServers();
+  const sel = Array.isArray(p.servers) && p.servers.length ? p.servers.map(String) : (id ? all.map(x => String(x.id)) : []);
+  const srvHtml = all.map(x => `<div class="server-config-item"><label class="srv-check"><input type="checkbox" class="bp-srv" value="${x.id}" ${sel.includes(String(x.id)) ? 'checked' : ''}><span>${kvEsc(x.nom)}</span></label></div>`).join('');
   document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="bp-modal"><div class="modal-content"><div class="modal-header"><h3>${id ? 'Modifier' : 'Nouveau'} pack revendeur</h3><button class="modal-close" onclick="document.getElementById('bp-modal').remove()">✕</button></div>
     <form id="bp-form">
       <div class="input-group"><label>Nom du pack</label><input id="bp-nom" value="${kvEsc(p.nom)}" placeholder="Ex : Starter" required></div>
@@ -1697,12 +1707,16 @@ window.botPackModal = (id) => {
         <div class="input-group"><label>Ordre d'affichage</label><input type="number" id="bp-ordre" value="${p.ordre || 0}"></div>
       </div>
       <div class="input-group"><label>Description (facultatif)</label><input id="bp-desc" value="${kvEsc(p.description)}" placeholder="Ex : Idéal pour débuter"></div>
+      <div class="input-group"><label>Serveurs donnés aux revendeurs de ce pack</label><div>${srvHtml || '<p style="color:var(--text-muted)">Aucun serveur.</p>'}</div></div>
+      <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">Le revendeur ne verra et ne pourra vendre <b>que</b> ces serveurs. Tu pourras toujours en ajouter ou en retirer pour un revendeur précis dans Revendeurs → Modifier.</p>
       <div class="input-group"><label class="check-line"><input type="checkbox" id="bp-actif" ${p.actif ? 'checked' : ''}> Visible dans le bot</label></div>
       <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer</button>
     </form></div></div>`;
   $('#bp-form').onsubmit = async (e) => {
     e.preventDefault();
-    const { error } = await payRpc('panel_bot_pack_save', { p: { id: id || null, nom: $('#bp-nom').value, prix: +$('#bp-prix').value, stock_go: $('#bp-go').value, per_go: $('#bp-per').value, ordre: +$('#bp-ordre').value || 0, description: $('#bp-desc').value, actif: $('#bp-actif').checked } });
+    const servers = [...document.querySelectorAll('#bp-form .bp-srv:checked')].map(x => isNaN(+x.value) ? x.value : +x.value);
+    if (all.length && !servers.length) return showToast('Coche au moins un serveur', 'err');
+    const { error } = await payRpc('panel_bot_pack_save', { p: { id: id || null, servers: servers.length === all.length ? [] : servers, nom: $('#bp-nom').value, prix: +$('#bp-prix').value, stock_go: $('#bp-go').value, per_go: $('#bp-per').value, ordre: +$('#bp-ordre').value || 0, description: $('#bp-desc').value, actif: $('#bp-actif').checked } });
     if (error) return showToast(error.message, 'err');
     document.getElementById('bp-modal').remove(); showToast('Pack enregistré'); botDraw();
   };
