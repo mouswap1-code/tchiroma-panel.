@@ -1407,7 +1407,7 @@ ICONS.pay = '<svg class="ico" viewBox="0 0 24 24"><rect x="2" y="5" width="20" h
 const payF = (n) => (Number(n) || 0).toLocaleString('fr-FR') + ' F';
 const payRpc = (name, args) => Promise.resolve(db.rpc(name, args)).then(r => r, e => ({ error: e }));
 const PAY_ST = { pending: ['En attente', 'badge-warning'], paid: ['Payée', 'badge-success'], expired: ['Expirée', 'badge-danger'], cancelled: ['Annulée', 'badge-danger'] };
-const PAY_SMS_ST = { matched: ['Utilisé', 'badge-success'], unmatched: ['Non reconnu', 'badge-warning'], ambiguous: ['À départager', 'badge-warning'], ignored: ['Ignoré', ''], duplicate: ['Doublon', ''] };
+const PAY_SMS_ST = { matched: ['Utilisé', 'badge-success'], unmatched: ['Non reconnu', 'badge-warning'], ambiguous: ['À départager', 'badge-warning'], suspect: ['⚠️ Suspect', 'badge-danger'], ignored: ['Ignoré', ''], duplicate: ['Doublon', ''] };
 const payBadge = (map, s) => { const [l, c] = map[s] || [s, '']; return `<span class="badge ${c}">${kvEsc(l)}</span>`; };
 
 async function renderPay() {
@@ -1415,27 +1415,32 @@ async function renderPay() {
     <div class="page-header"><div><h1>Paiements</h1><p>${state.role === 'admin' ? 'Forfaits, paiements Orange Money / MoMo et revendeurs' : 'Vos ventes par code revendeur'}</p></div><button class="btn btn-glass" onclick="renderPay()">Actualiser</button></div>
     <div id="pay-body"><p style="color:var(--text-muted);">Chargement...</p></div>`;
   if (state.role !== 'admin') return renderPaySeller();
-  const [g, sms, orders, staff, srv] = await Promise.all([
+  const [g, sms, orders, staff, srv, conf] = await Promise.all([
     payRpc('panel_pay_get'), payRpc('panel_pay_sms', { p_status: null }), payRpc('panel_pay_orders', { p_status: null, p_search: null, p_limit: 100 }),
-    payRpc('panel_staff_list'), Promise.resolve(db.from('servers').select('id, nom')).then(r => r, e => ({ error: e }))]);
+    payRpc('panel_staff_list'), Promise.resolve(db.from('servers').select('id, nom')).then(r => r, e => ({ error: e })), payRpc('panel_pay_to_confirm')]);
   const box = $('#pay-body'); if (!box) return;
   if (g.error) return box.innerHTML = `<div class="card"><p style="color:var(--danger);">${kvEsc(g.error.message)}</p><p style="color:var(--text-muted); margin-top:8px;">Exécutez le script <b>supabase_paiement.sql</b> dans Supabase (SQL Editor).</p></div>`;
   const d = g.data, s = d.settings, st = d.stats || {};
-  window.__payData = { d, sms: sms.data || [], orders: orders.data || [], staff: (staff.data || []).filter(a => a.role === 'revendeur'), servers: srv.data || [] };
-  const todo = window.__payData.sms.filter(x => x.status === 'unmatched' || x.status === 'ambiguous');
+  window.__payData = { d, sms: sms.data || [], orders: orders.data || [], staff: (staff.data || []).filter(a => a.role === 'revendeur'), servers: srv.data || [], confirm: conf.error ? null : (conf.data || []) };
+  const todo = window.__payData.sms.filter(x => x.status === 'unmatched' || x.status === 'ambiguous' || x.status === 'suspect');
   const base = 'https://qstexkucbgveakncwlmt.supabase.co';
-  const bodyTpl = `{"p_secret":"${s.sms_secret}","p_from":"%from%","p_text":"%text%"}`;
+  const bodyTpl = `{"p_secret":"${s.sms_secret}","p_from":"%from%","p_text":"%text%","p_received":"%receivedStamp%"}`;
   box.innerHTML = `
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-icon green">${ICONS.pay}</div><div class="kpi-value">${payF(st.today)}</div><div class="kpi-label">Aujourd'hui (${st.count_today || 0} vente(s))</div></div>
       <div class="kpi-card"><div class="kpi-icon blue">${ICONS.pay}</div><div class="kpi-value">${payF(st.month)}</div><div class="kpi-label">Ce mois</div></div>
-      <div class="kpi-card"><div class="kpi-icon red">${ICONS.ban}</div><div class="kpi-value">${todo.length + (st.payouts_todo || 0)}</div><div class="kpi-label">${todo.length} SMS à vérifier · ${st.payouts_todo || 0} versement(s) demandé(s)</div></div>
+      <div class="kpi-card"><div class="kpi-icon red">${ICONS.ban}</div><div class="kpi-value">${todo.length + (st.payouts_todo || 0) + ((window.__payData.confirm || []).length)}</div><div class="kpi-label">${(window.__payData.confirm || []).length} à confirmer · ${todo.length} SMS à vérifier · ${st.payouts_todo || 0} versement(s)</div></div>
+    </div>
+
+    <div class="card" id="pay-confirm" style="margin-bottom:24px; border-color:rgba(226,176,79,.6);">
+      <div class="card-header"><h3>🔔 Paiements à confirmer</h3></div>
+      <div id="pay-confirm-list"></div>
     </div>
 
     ${todo.length ? `<div class="card" style="margin-bottom:24px; border-color:rgba(240,163,94,.5);">
       <div class="card-header"><h3>⚠️ SMS à vérifier</h3></div>
-      <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Paiements reçus qui n'ont pas pu être reliés tout seuls à une commande. Choisissez la bonne commande.</p>
-      ${todo.map(x => `<div class="list-item"><div class="item-info"><p>${payF(x.amount)} · ${kvEsc(x.payer_name || x.phone || 'client inconnu')} ${payBadge(PAY_SMS_ST, x.status)}</p><small>${kvEsc(x.body)}</small><small style="display:block;">${kvDateTime(x.received_at)}${x.txn_id ? ' · ' + kvEsc(x.txn_id) : ''}</small></div>
+      <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Paiements reçus qui n'ont pas pu être reliés tout seuls à une commande. Choisissez la bonne commande. <b>⚠️ Suspect</b> = le solde du SMS ne suit pas tes SMS précédents : vérifie dans ton appli Orange Money que l'argent est bien arrivé avant d'attribuer.</p>
+      ${todo.map(x => `<div class="list-item"><div class="item-info"><p>${payF(x.amount)} · ${kvEsc(x.payer_name || x.phone || 'client inconnu')} ${payBadge(PAY_SMS_ST, x.status)}</p><small>${kvEsc(x.body)}</small><small style="display:block;">${kvDateTime(x.received_at)}${x.txn_id ? ' · ' + kvEsc(x.txn_id) : ''}${x.note ? ' · <b>' + kvEsc(x.note) + '</b>' : ''}</small></div>
         <div class="item-actions"><button class="btn btn-sm btn-primary" onclick="payAssign(${x.id})">Attribuer</button><button class="btn btn-sm btn-glass" onclick="payIgnoreSms(${x.id})">Ignorer</button></div></div>`).join('')}
     </div>` : ''}
 
@@ -1449,6 +1454,7 @@ async function renderPay() {
       <div class="card-header"><h3>Commandes</h3></div>
       <div class="opt-row" style="margin-bottom:12px;"><div class="input-group" style="margin:0; flex:2;"><input type="search" id="pay-search" placeholder="Numéro, code, référence, ID Orange..."></div><div class="input-group" style="margin:0;"><select id="pay-filter"><option value="">Toutes</option><option value="paid">Payées</option><option value="pending">En attente</option><option value="expired">Expirées</option><option value="cancelled">Annulées</option></select></div></div>
       <div id="pay-orders"></div>
+      <button class="btn btn-primary" id="pay-bulk" style="width:100%; margin-top:12px; display:none;" onclick="payValidateSelected('pay-orders')"></button>
     </div>
 
     ${(() => { const req = (d.payouts || []).filter(x => x.status === 'requested'); return req.length ? `<div class="card" style="margin-bottom:24px; border-color:rgba(61,220,151,.5);">
@@ -1466,10 +1472,30 @@ async function renderPay() {
       ${(d.payouts || []).some(x => x.status !== 'requested') ? `<details style="margin-top:12px;"><summary style="cursor:pointer; color:var(--text-muted);">Historique des versements</summary>${(d.payouts || []).filter(x => x.status !== 'requested').map(x => `<div class="list-item"><div class="item-info"><p>${payF(x.montant)} → ${kvEsc(x.ref_code || '')} ${x.status === 'paid' ? '<span class="badge badge-success">Payé</span>' : '<span class="badge badge-danger">Refusé</span>'}</p><small>${kvDateTime(x.paid_at || x.created_at)} · ${kvEsc(x.phone)}${x.txn_ref ? ' · réf. ' + kvEsc(x.txn_ref) : ''}${x.note ? ' · ' + kvEsc(x.note) : ''}</small></div></div>`).join('')}</details>` : ''}
     </div>
 
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>📨 Notifications Telegram</h3></div>
+      <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Reçois un message sur ton téléphone quand un client dit avoir payé, avec un bouton qui ouvre directement la confirmation.<br>
+      1. Dans Telegram, écris à <b>@BotFather</b> → <b>/newbot</b> → choisis un nom → copie le <b>jeton</b> qu'il te donne.<br>
+      2. Ouvre ton nouveau bot et appuie sur <b>Démarrer</b>.<br>
+      3. Écris à <b>@userinfobot</b> : il te donne ton <b>Id</b> (un nombre).<br>
+      4. Colle les deux ici, enregistre, puis « Envoyer un test ».</p>
+      <form id="tg-set">
+        <div class="input-group"><label>Jeton du bot</label><input id="tg-tok" value="${kvEsc(s.tg_token || '')}" placeholder="123456789:AAH..." autocomplete="off"></div>
+        <div class="input-group"><label>Ton Id Telegram (plusieurs admins : séparés par des virgules)</label><input id="tg-chat" value="${kvEsc(s.tg_chats || '')}" placeholder="123456789" inputmode="numeric"></div>
+        <div class="input-group"><label class="check-line"><input type="checkbox" id="tg-n1" ${s.notify_claim !== false ? 'checked' : ''}> Client qui dit avoir payé (à confirmer)</label></div>
+        <div class="input-group"><label class="check-line"><input type="checkbox" id="tg-n2" ${s.notify_auto !== false ? 'checked' : ''}> Paiement reçu automatiquement</label></div>
+        <div class="input-group"><label class="check-line"><input type="checkbox" id="tg-n3" ${s.notify_sms !== false ? 'checked' : ''}> SMS à vérifier (suspect, non reconnu)</label></div>
+        <div class="input-group"><label class="check-line"><input type="checkbox" id="tg-n4" ${s.notify_payout !== false ? 'checked' : ''}> Demande de versement d'un revendeur</label></div>
+        <div class="opt-row"><button type="submit" class="btn btn-primary" style="flex:1;">Enregistrer</button><button type="button" class="btn btn-glass" style="flex:1;" onclick="payTgTest()">Envoyer un test</button></div>
+        <p id="tg-res" style="font-size:13px; margin-top:10px;"></p>
+      </form>
+    </div>
+
     <div class="card">
       <div class="card-header"><h3>Réglages du paiement</h3></div>
       <form id="pay-set">
         <div class="input-group"><label class="switch"><input type="checkbox" id="ps-on" ${s.enabled ? 'checked' : ''}><span class="track"></span><span>Paiement dans l'appli activé</span></label></div>
+        <div class="input-group"><label class="switch"><input type="checkbox" id="ps-bal" ${s.check_balance !== false ? 'checked' : ''}><span class="track"></span><span>Vérifier le solde des SMS (anti faux SMS)</span></label></div>
         <div class="grid-2">
           <div class="input-group"><label>Code USSD Orange Money</label><input id="ps-om" value="${kvEsc(s.om_ussd)}" placeholder="#150*46*3848123*{montant}*2#"></div>
           <div class="input-group"><label>Code USSD MTN MoMo (vide = pas de MoMo)</label><input id="ps-momo" value="${kvEsc(s.momo_ussd)}" placeholder="*126*...*{montant}#"></div>
@@ -1484,8 +1510,8 @@ async function renderPay() {
       </form>
       <div style="margin-top:22px; padding-top:18px; border-top:1px solid var(--glass-border);">
         <h3 style="margin-bottom:8px;">📲 Appli de transfert de SMS (sur le téléphone qui reçoit les paiements)</h3>
-        <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Installez « SMS to URL Forwarder » (F-Droid ou Play Store), puis créez une règle avec ces valeurs :</p>
-        <div class="input-group"><label>Expéditeur (filtre)</label><input readonly value="OrangeMoney"></div>
+        <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Installez « SMS to URL Forwarder » depuis F-Droid (pas sur le Play Store), puis créez une règle avec ces valeurs. Activez « Store failed messages for retry » et mettez la batterie de l'appli sur « Aucune restriction ». Si ce téléphone perd internet, les paiements seront crédités tout seuls dès son retour.</p>
+        <div class="input-group"><label>Expéditeur : activez « Sender is a regular expression » et mettez</label><div class="opt-row"><div class="input-group" style="margin:0; flex:2;"><input readonly id="ps-snd" value="(?i)orange|momo|mtn"></div><button type="button" class="btn btn-glass" onclick="payCopy('ps-snd')">Copier</button></div></div>
         <div class="input-group"><label>URL (méthode POST)</label><div class="opt-row"><input readonly id="ps-url" value="${base}/rest/v1/rpc/pay_sms_in" style="flex:2;"><button type="button" class="btn btn-glass" onclick="payCopy('ps-url')">Copier</button></div></div>
         <div class="input-group"><label>En-têtes (headers)</label><div class="opt-row"><textarea readonly id="ps-hdr" rows="2" style="flex:2;">{"apikey":"sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX","Content-Type":"application/json"}</textarea><button type="button" class="btn btn-glass" onclick="payCopy('ps-hdr')">Copier</button></div></div>
         <div class="input-group"><label>Modèle du message (payload)</label><div class="opt-row"><textarea readonly id="ps-body" rows="2" style="flex:2;">${kvEsc(bodyTpl)}</textarea><button type="button" class="btn btn-glass" onclick="payCopy('ps-body')">Copier</button></div></div>
@@ -1495,7 +1521,7 @@ async function renderPay() {
 
   $('#pay-set').onsubmit = async (e) => {
     e.preventDefault();
-    const { error } = await payRpc('panel_pay_settings_save', { p: { enabled: $('#ps-on').checked, om_ussd: $('#ps-om').value.trim(), momo_ussd: $('#ps-momo').value.trim(), om_senders: $('#ps-oms').value, momo_senders: $('#ps-mms').value, merchant_phones: $('#ps-mp').value, match_minutes: +$('#ps-min').value || 30, fee_pct: +$('#ps-fee').value || 0 } });
+    const { error } = await payRpc('panel_pay_settings_save', { p: { enabled: $('#ps-on').checked, om_ussd: $('#ps-om').value.trim(), momo_ussd: $('#ps-momo').value.trim(), om_senders: $('#ps-oms').value, momo_senders: $('#ps-mms').value, merchant_phones: $('#ps-mp').value, match_minutes: +$('#ps-min').value || 30, fee_pct: +$('#ps-fee').value || 0, check_balance: $('#ps-bal').checked } });
     if (error) return showToast(error.message, 'err');
     showToast('Réglages enregistrés'); renderPay();
   };
@@ -1508,18 +1534,104 @@ async function renderPay() {
     el.innerHTML = payOrdersHtml(data || [], true);
   };
   $('#pay-orders').innerHTML = payOrdersHtml(window.__payData.orders, true);
+  payDrawConfirm();
+  $('#tg-set').onsubmit = async (e) => {
+    e.preventDefault();
+    const { error } = await payRpc('panel_pay_tg_save', { p: { tg_token: $('#tg-tok').value, tg_chats: $('#tg-chat').value, panel_url: location.origin + location.pathname, notify_claim: $('#tg-n1').checked, notify_auto: $('#tg-n2').checked, notify_sms: $('#tg-n3').checked, notify_payout: $('#tg-n4').checked } });
+    if (error) return showToast(/panel_pay_tg_save/.test(error.message) ? 'Exécutez d\'abord supabase_paiement_8.sql' : error.message, 'err');
+    showToast('Notifications enregistrées');
+  };
+  // Arrivé depuis une notification : on descend à la commande concernée
+  const m = location.hash.match(/^#pay-confirm(?:-(\d+))?/);
+  if (m) {
+    setTimeout(() => {
+      const el = (m[1] && document.getElementById('pc-' + m[1])) || document.getElementById('pay-confirm');
+      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (m[1] && el.id === 'pc-' + m[1]) { el.style.boxShadow = '0 0 0 2px #D9A441'; const cb = el.querySelector('input'); if (cb) { cb.checked = true; payBulkBar(); } } }
+      history.replaceState(null, '', location.pathname);
+    }, 300);
+  }
+  // Nouvelles confirmations toutes les 30 s tant que la page est ouverte
+  clearInterval(window.__payTimer);
+  window.__payTimer = setInterval(async () => {
+    if (state.currentPage !== 'pay' || !document.getElementById('pay-confirm-list')) return clearInterval(window.__payTimer);
+    const r = await payRpc('panel_pay_to_confirm');
+    if (r.error) return;
+    const before = (window.__payData.confirm || []).map(x => x.id).join(','), now = (r.data || []).map(x => x.id).join(',');
+    if (before !== now) {
+      const nouv = (r.data || []).filter(x => !(window.__payData.confirm || []).some(y => y.id === x.id)).length;
+      window.__payData.confirm = r.data || [];
+      payDrawConfirm();
+      if (nouv) showToast(`🔔 ${nouv} nouveau(x) paiement(s) à confirmer`);
+    }
+  }, 30000);
   let t; $('#pay-search').oninput = () => { clearTimeout(t); t = setTimeout(drawOrders, 350); };
   $('#pay-filter').onchange = drawOrders;
 }
 
 function payOrdersHtml(list, admin) {
   if (!list.length) return '<p style="color:var(--text-muted);">Aucune commande.</p>';
-  return list.map(o => `<div class="list-item"><div class="item-info">
+  return list.map(o => `<div class="list-item" id="po-${o.id}">${admin && (o.status === 'pending' || o.status === 'expired') ? `<input type="checkbox" class="pay-sel" value="${o.id}" data-prix="${o.prix}" onchange="payBulkBar()" style="width:22px; height:22px; margin-right:10px; flex-shrink:0; accent-color:#D9A441;">` : ''}<div class="item-info">
       <p>${kvEsc(o.plan_nom)} · <b style="color:var(--gold-text)">${payF(o.prix)}</b> ${payBadge(PAY_ST, o.status)} ${o.is_new ? '<span class="badge">Nouveau client</span>' : (o.status === 'paid' ? '<span class="badge">Recharge</span>' : '')}</p>
       <small>${o.operator === 'om' ? 'Orange' : 'MoMo'} ${kvEsc(o.phone)}${o.payer_name ? ' · ' + kvEsc(o.payer_name) : ''} · ${kvDateTime(o.created_at)}${o.seller ? ' · revendeur ' + kvEsc(o.seller) + ' (' + payF(o.commission) + ')' : ''}</small>
       <small style="display:block;">${kvEsc(o.ref)}${o.txn_id ? ' · ' + kvEsc(o.txn_id) : ''}${o.result_code ? ' · code ' + kvEsc(o.result_code) : ''}${o.note ? ' · ' + kvEsc(o.note) : ''}</small></div>
       ${admin && o.status !== 'paid' ? `<div class="item-actions"><button class="btn btn-sm btn-primary" onclick="payValidate(${o.id})">Valider</button>${o.status === 'pending' ? `<button class="btn btn-sm btn-glass" onclick="payCancel(${o.id})">Annuler</button>` : ''}</div>` : ''}</div>`).join('');
 }
+
+function payDrawConfirm() {
+  const box = document.getElementById('pay-confirm-list'); if (!box) return;
+  const list = window.__payData.confirm;
+  if (list === null) { box.innerHTML = '<p style="color:var(--text-muted);">Exécutez <b>supabase_paiement_8.sql</b> dans Supabase pour activer cette partie.</p>'; return; }
+  if (!list.length) { box.innerHTML = '<p style="color:var(--text-muted);">Aucun paiement en attente de confirmation. Quand un client appuie sur « J\'ai payé » et que le SMS d\'Orange n\'est pas arrivé, il apparaît ici.</p>'; return; }
+  box.innerHTML = `<p style="color:var(--text-muted); font-size:13px; margin-bottom:10px;">Ces clients disent avoir payé, mais le SMS d'Orange n'est pas (encore) arrivé. Vérifie ton solde ou ton historique Orange Money (<b>#150#</b>, ça marche sans internet), coche ceux qui ont bien payé, puis valide.</p>
+    <label class="check-line" style="margin-bottom:8px;"><input type="checkbox" onchange="document.querySelectorAll('#pay-confirm-list .pay-sel').forEach(c => c.checked = this.checked); payBulkBar()"> Tout cocher</label>
+    ${list.map(o => `<div class="list-item" id="pc-${o.id}"><input type="checkbox" class="pay-sel" value="${o.id}" data-prix="${o.prix}" onchange="payBulkBar()" style="width:22px; height:22px; margin-right:10px; flex-shrink:0; accent-color:#D9A441;">
+      <div class="item-info"><p><b style="color:var(--gold-text)">${payF(o.prix)}</b> · ${kvEsc(o.plan_nom)} ${o.is_new ? '' : '<span class="badge">Recharge</span>'}</p>
+      <small>${o.operator === 'om' ? 'Orange' : 'MoMo'} <b>${kvEsc(o.phone)}</b>${o.nom_connu ? ' · ' + kvEsc(o.nom_connu) : ''} · « J'ai payé » ${kvDateTime(o.client_paid_at)}</small>
+      <small style="display:block;">${kvEsc(o.ref)} · commande ${kvDateTime(o.created_at)}</small></div>
+      <div class="item-actions"><button class="btn btn-sm btn-glass" onclick="payCancel(${o.id})">Refuser</button></div></div>`).join('')}
+    <button class="btn btn-primary" id="pay-bulk-c" style="width:100%; margin-top:12px; display:none;" onclick="payValidateSelected('pay-confirm-list')"></button>`;
+  payBulkBar();
+}
+
+window.payBulkBar = () => {
+  [['pay-confirm-list', 'pay-bulk-c'], ['pay-orders', 'pay-bulk']].forEach(([box, btn]) => {
+    const b = document.getElementById(btn); if (!b) return;
+    const sel = [...document.querySelectorAll('#' + box + ' .pay-sel:checked')];
+    const total = sel.reduce((a, c) => a + (+c.dataset.prix || 0), 0);
+    b.style.display = sel.length ? 'block' : 'none';
+    b.textContent = `✅ Valider ${sel.length} commande(s) · ${payF(total)}`;
+  });
+};
+
+window.payValidateSelected = async (box) => {
+  const ids = [...document.querySelectorAll('#' + box + ' .pay-sel:checked')].map(c => +c.value);
+  if (!ids.length) return;
+  const total = [...document.querySelectorAll('#' + box + ' .pay-sel:checked')].reduce((a, c) => a + (+c.dataset.prix || 0), 0);
+  if (!confirm(`Valider ${ids.length} commande(s) pour un total de ${payF(total)} ?\n\nFais-le seulement si cet argent est bien arrivé sur ton compte Orange Money.`)) return;
+  const { data, error } = await payRpc('panel_pay_validate_many', { p_ids: ids });
+  if (error) return showToast(/validate_many/.test(error.message) ? 'Exécutez d\'abord supabase_paiement_8.sql' : error.message, 'err');
+  showToast(`${data.ok} commande(s) validée(s)` + (data.errors && data.errors.length ? ` · ${data.errors.length} erreur(s)` : ''));
+  renderPay();
+};
+
+window.payTgTest = async () => {
+  const out = $('#tg-res'); out.style.color = 'var(--text-muted)'; out.textContent = 'Envoi…';
+  await payRpc('panel_pay_tg_save', { p: { tg_token: $('#tg-tok').value, tg_chats: $('#tg-chat').value, panel_url: location.origin + location.pathname } });
+  const { data: id, error } = await payRpc('panel_pay_tg_test');
+  if (error) { out.style.color = 'var(--danger)'; return out.textContent = /tg_test/.test(error.message) ? 'Exécutez d\'abord supabase_paiement_8.sql' : error.message; }
+  if (!id) { out.style.color = 'var(--danger)'; return out.textContent = 'Remplissez le jeton du bot et votre Id.'; }
+  for (let i = 0; i < 6; i++) {
+    await new Promise(r => setTimeout(r, 1500));
+    const { data: r } = await payRpc('panel_pay_tg_result', { p_id: id });
+    if (r && r.done) {
+      if (r.status === 200) { out.style.color = 'var(--success, #3DDC97)'; return out.textContent = '✅ Message envoyé : regarde ton Telegram.'; }
+      out.style.color = 'var(--danger)';
+      const c = r.content || r.error || '';
+      return out.textContent = /chat not found/i.test(c) ? '❌ Id introuvable : ouvre ton bot et appuie sur « Démarrer », puis vérifie ton Id.' : /Unauthorized|Not Found/i.test(c) ? '❌ Jeton du bot incorrect.' : '❌ Erreur Telegram : ' + c;
+    }
+  }
+  out.textContent = 'Envoyé. Si rien n\'arrive dans Telegram, vérifie le jeton et ton Id.';
+};
 
 window.payCopy = (id) => { const el = document.getElementById(id); navigator.clipboard.writeText(el.value).then(() => showToast('Copié'), () => { el.select(); document.execCommand('copy'); showToast('Copié'); }); };
 
@@ -1730,7 +1842,9 @@ async function kvInit() {
   }
   state.user = session.user; state.role = adminData.role; state.credits = adminData.credits || 0;
   $('#user-email').textContent = session.user.email; $('#user-role').textContent = state.role === 'admin' ? 'Admin' : 'Revendeur'; $('#user-avatar').textContent = session.user.email.charAt(0).toUpperCase();
-  $('#login-screen').classList.add('hidden'); $('#app').classList.remove('hidden'); navigate('dashboard');
+  $('#login-screen').classList.add('hidden'); $('#app').classList.remove('hidden');
+  // Lien d'une notification Telegram (…/#pay-confirm-12) : on ouvre directement la confirmation
+  navigate(/^#pay/.test(location.hash) && routes.pay ? 'pay' : 'dashboard');
 }
 $('#login-form').onsubmit = async (e) => { e.preventDefault(); const btn = $('#login-btn'); btn.disabled = true; btn.textContent = 'Connexion...'; let error; try { ({ error } = await db.auth.signInWithPassword({ email: $('#login-email').value.trim(), password: $('#login-password').value })); } catch (ex) { error = ex; } btn.disabled = false; btn.textContent = 'Se connecter'; if (error) $('#login-error').textContent = /invalid login/i.test(error.message || '') ? 'E-mail ou mot de passe incorrect.' : (error.message || String(error)); else { $('#login-error').textContent = ''; init(); } };
 const kvVer = document.getElementById('panel-ver');
