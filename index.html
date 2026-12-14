@@ -1472,6 +1472,11 @@ async function renderPay() {
       ${(d.payouts || []).some(x => x.status !== 'requested') ? `<details style="margin-top:12px;"><summary style="cursor:pointer; color:var(--text-muted);">Historique des versements</summary>${(d.payouts || []).filter(x => x.status !== 'requested').map(x => `<div class="list-item"><div class="item-info"><p>${payF(x.montant)} → ${kvEsc(x.ref_code || '')} ${x.status === 'paid' ? '<span class="badge badge-success">Payé</span>' : '<span class="badge badge-danger">Refusé</span>'}</p><small>${kvDateTime(x.paid_at || x.created_at)} · ${kvEsc(x.phone)}${x.txn_ref ? ' · réf. ' + kvEsc(x.txn_ref) : ''}${x.note ? ' · ' + kvEsc(x.note) : ''}</small></div></div>`).join('')}</details>` : ''}
     </div>
 
+    <div class="card" id="bot-card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>🤖 Bot Telegram des revendeurs</h3></div>
+      <div id="bot-body"><p style="color:var(--text-muted);">Chargement…</p></div>
+    </div>
+
     <div class="card" style="margin-bottom:24px;">
       <div class="card-header"><h3>📨 Notifications Telegram</h3></div>
       <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Reçois un message sur ton téléphone quand un client dit avoir payé, avec un bouton qui ouvre directement la confirmation.<br>
@@ -1535,6 +1540,7 @@ async function renderPay() {
   };
   $('#pay-orders').innerHTML = payOrdersHtml(window.__payData.orders, true);
   payDrawConfirm();
+  botDraw();
   $('#tg-set').onsubmit = async (e) => {
     e.preventDefault();
     const { error } = await payRpc('panel_pay_tg_save', { p: { tg_token: $('#tg-tok').value, tg_chats: $('#tg-chat').value, panel_url: location.origin + location.pathname, notify_claim: $('#tg-n1').checked, notify_auto: $('#tg-n2').checked, notify_sms: $('#tg-n3').checked, notify_payout: $('#tg-n4').checked } });
@@ -1631,6 +1637,89 @@ window.payTgTest = async () => {
     }
   }
   out.textContent = 'Envoyé. Si rien n\'arrive dans Telegram, vérifie le jeton et ton Id.';
+};
+
+const BOT_HOOK = 'https://qstexkucbgveakncwlmt.supabase.co/rest/v1/rpc/tg_bot?apikey=sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX';
+
+async function botDraw() {
+  const box = document.getElementById('bot-body'); if (!box) return;
+  const { data: b, error } = await payRpc('panel_bot_get');
+  if (error) { box.innerHTML = '<p style="color:var(--text-muted);">Exécutez les fichiers <b>supabase_bot_1.sql à supabase_bot_11.sql</b> pour activer le bot.</p>'; return; }
+  window.__bot = b;
+  const link = b.username ? `https://t.me/${b.username}` : '';
+  box.innerHTML = `
+    <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Les futurs revendeurs ouvrent le bot, choisissent un pack, paient avec Orange Money sur ton code marchand, et reçoivent tout seuls leur compte panel, leur stock de Go, leur lien et leur QR code. Ils y créent ensuite leurs codes clients et demandent leurs versements. Toi, tu valides les paiements « à confirmer » directement dans Telegram.</p>
+    <div class="opt-row" style="margin-bottom:12px; flex-wrap:wrap;">
+      <span class="badge ${b.enabled ? 'badge-success' : 'badge-danger'}">${b.enabled ? 'Bot actif' : 'Bot éteint'}</span>
+      ${link ? `<a class="badge" href="${link}" target="_blank">@${kvEsc(b.username)}</a>` : ''}
+      <span class="badge">${b.linked} compte(s) Telegram lié(s)</span><span class="badge">${b.sold} pack(s) vendu(s)</span>
+    </div>
+    <button class="btn btn-primary" style="width:100%; margin-bottom:8px;" onclick="botSetup()">🔌 ${b.enabled ? 'Reconnecter' : 'Connecter'} le bot à Telegram</button>
+    <p id="bot-res" style="font-size:13px; margin-bottom:12px;"></p>
+    ${link ? `<div class="opt-row" style="margin-bottom:14px;"><div class="input-group" style="margin:0; flex:2;"><input readonly id="bot-url" value="${link}"></div><button class="btn btn-glass" onclick="payCopy('bot-url')">Copier</button></div>` : ''}
+    <div class="input-group"><label>Lien de téléchargement de l'appli (donné aux clients des revendeurs)</label><div class="opt-row"><div class="input-group" style="margin:0; flex:2;"><input id="bot-app" value="${kvEsc(b.app_url || '')}"></div><button class="btn btn-glass" onclick="botSaveApp()">OK</button></div></div>
+    <label class="check-line" style="margin-bottom:16px;"><input type="checkbox" ${b.enabled ? 'checked' : ''} onchange="botToggle(this.checked)"> Bot actif</label>
+    <div class="card-header" style="padding:0; margin:6px 0 10px;"><h3 style="font-size:16px;">📦 Packs revendeur</h3><button class="btn btn-sm btn-primary" onclick="botPackModal()">${ICONS.plus} Ajouter</button></div>
+    ${b.packs.length ? b.packs.map(p => `<div class="list-item"><div class="item-info"><p>${kvEsc(p.nom)} · <b style="color:var(--gold-text)">${payF(p.prix)}</b> ${p.actif ? '' : '<span class="badge badge-danger">Masqué</span>'}</p><small>Stock ${fmtGo(p.stock_go)} · commission à vie ${payF(p.per_go)} / Go${p.description ? ' · ' + kvEsc(p.description) : ''}</small></div>
+      <div class="item-actions"><button class="btn btn-sm btn-glass" onclick="botPackModal(${p.id})">Modifier</button><button class="btn btn-sm btn-danger" onclick="botPackDelete(${p.id})">Suppr.</button></div></div>`).join('') : '<p style="color:var(--text-muted);">Aucun pack. Ajoute au moins un pack pour que les revendeurs puissent s\'inscrire.</p>'}
+    ${(b.errors || []).length ? `<details style="margin-top:12px;"><summary style="cursor:pointer; color:var(--text-muted);">Dernières erreurs du bot</summary>${b.errors.map(e => `<small style="display:block; margin-top:6px;">${kvDateTime(e.at)} · ${kvEsc(e.info)}</small>`).join('')}</details>` : ''}`;
+}
+
+window.botSetup = async () => {
+  const out = $('#bot-res'); out.style.color = 'var(--text-muted)'; out.textContent = 'Connexion à Telegram…';
+  await payRpc('panel_bot_save', { p: { panel_url: location.origin + location.pathname } });
+  const { data, error } = await payRpc('panel_bot_setup', { p_url: BOT_HOOK });
+  if (error) { out.style.color = 'var(--danger)'; return out.textContent = error.message; }
+  let hook = null, me = null;
+  for (let i = 0; i < 8 && (!hook || !me); i++) {
+    await new Promise(r => setTimeout(r, 1500));
+    if (!hook) { const r = await payRpc('panel_pay_tg_result', { p_id: data.hook }); if (r.data && r.data.done) hook = r.data; }
+    if (!me) { const r = await payRpc('panel_pay_tg_result', { p_id: data.me }); if (r.data && r.data.done) me = r.data; }
+  }
+  if (me && me.status === 200) {
+    try { const u = JSON.parse(me.content).result.username; if (u) await payRpc('panel_bot_save', { p: { username: u } }); } catch (e) {}
+  }
+  if (hook && hook.status === 200) { showToast('Bot connecté ✅'); renderPay(); }
+  else { out.style.color = 'var(--danger)'; out.textContent = '❌ ' + (hook ? (hook.content || hook.error || 'Erreur Telegram') : 'Pas de réponse de Telegram. Vérifie le jeton du bot puis réessaie.'); }
+};
+window.botToggle = async (on) => { const { error } = await payRpc('panel_bot_save', { p: { enabled: on } }); if (error) return showToast(error.message, 'err'); showToast(on ? 'Bot activé' : 'Bot éteint'); botDraw(); };
+window.botSaveApp = async () => { const { error } = await payRpc('panel_bot_save', { p: { app_url: $('#bot-app').value } }); if (error) return showToast(error.message, 'err'); showToast('Lien enregistré'); };
+window.botPackModal = (id) => {
+  const p = ((window.__bot || {}).packs || []).find(x => x.id === id) || { nom: '', description: '', prix: '', stock_go: '', per_go: 50, actif: true, ordre: 0 };
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="bp-modal"><div class="modal-content"><div class="modal-header"><h3>${id ? 'Modifier' : 'Nouveau'} pack revendeur</h3><button class="modal-close" onclick="document.getElementById('bp-modal').remove()">✕</button></div>
+    <form id="bp-form">
+      <div class="input-group"><label>Nom du pack</label><input id="bp-nom" value="${kvEsc(p.nom)}" placeholder="Ex : Starter" required></div>
+      <div class="grid-2">
+        <div class="input-group"><label>Prix (FCFA)</label><input type="number" id="bp-prix" min="50" value="${p.prix}" required></div>
+        <div class="input-group"><label>Stock de Go donné</label><input type="number" id="bp-go" min="1" step="1" value="${p.stock_go}" required></div>
+        <div class="input-group"><label>Commission à vie (F par Go vendu dans l'appli)</label><input type="number" id="bp-per" min="0" step="1" value="${p.per_go}"></div>
+        <div class="input-group"><label>Ordre d'affichage</label><input type="number" id="bp-ordre" value="${p.ordre || 0}"></div>
+      </div>
+      <div class="input-group"><label>Description (facultatif)</label><input id="bp-desc" value="${kvEsc(p.description)}" placeholder="Ex : Idéal pour débuter"></div>
+      <div class="input-group"><label class="check-line"><input type="checkbox" id="bp-actif" ${p.actif ? 'checked' : ''}> Visible dans le bot</label></div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer</button>
+    </form></div></div>`;
+  $('#bp-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const { error } = await payRpc('panel_bot_pack_save', { p: { id: id || null, nom: $('#bp-nom').value, prix: +$('#bp-prix').value, stock_go: $('#bp-go').value, per_go: $('#bp-per').value, ordre: +$('#bp-ordre').value || 0, description: $('#bp-desc').value, actif: $('#bp-actif').checked } });
+    if (error) return showToast(error.message, 'err');
+    document.getElementById('bp-modal').remove(); showToast('Pack enregistré'); botDraw();
+  };
+};
+window.botPackDelete = async (id) => {
+  if (!confirm('Supprimer ce pack ? Les revendeurs déjà inscrits ne sont pas touchés.')) return;
+  const { error } = await payRpc('panel_bot_pack_delete', { p_id: id });
+  if (error) return showToast(error.message, 'err');
+  showToast('Pack supprimé'); botDraw();
+};
+window.botLinkMe = async () => {
+  const box = $('#bot-link');
+  const { data, error } = await payRpc('panel_bot_link_code');
+  if (error) return box.innerHTML = `<p style="color:var(--danger); font-size:13px;">${/panel_bot_link_code/.test(error.message) ? 'Le bot n\'est pas encore installé. Demandez à l\'administrateur.' : kvEsc(error.message)}</p>`;
+  const url = data.bot ? `https://t.me/${data.bot}?start=lier_${data.code}` : '';
+  box.innerHTML = `${data.linked ? '<p style="color:var(--success, #3DDC97); font-size:13px; margin-bottom:8px;">✅ Un Telegram est déjà lié. Lier à nouveau remplace l\'ancien.</p>' : ''}
+    ${url ? `<a class="btn btn-primary" style="display:block; text-align:center;" href="${url}" target="_blank">Ouvrir le bot et lier mon compte</a>` : ''}
+    <p style="color:var(--text-muted); font-size:13px; margin-top:10px;">Ou envoyez au bot${data.bot ? ' <b>@' + kvEsc(data.bot) + '</b>' : ''} : <code>/lier ${data.code}</code> (valable 30 minutes).</p>`;
 };
 
 window.payCopy = (id) => { const el = document.getElementById(id); navigator.clipboard.writeText(el.value).then(() => showToast('Copié'), () => { el.select(); document.execCommand('copy'); showToast('Copié'); }); };
@@ -1793,6 +1882,12 @@ async function renderPaySeller() {
       <div id="po-qr" style="display:flex; justify-content:center; margin-bottom:12px;"></div>
       <div class="opt-row" style="margin-bottom:10px;"><div class="input-group" style="margin:0; flex:2;"><input readonly id="po-link" value="${kvEsc(link)}"></div><button class="btn btn-glass" onclick="payCopy('po-link')">Copier</button></div>
       <div class="opt-row"><a class="btn btn-primary" style="flex:1; text-align:center;" target="_blank" href="https://wa.me/?text=${encodeURIComponent(share)}">Partager sur WhatsApp</a><button class="btn btn-glass" onclick="payQrDownload('${kvEsc(d.ref_code)}')">Télécharger le QR</button></div>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;"><div class="card-header"><h3>📲 Mon Telegram</h3></div>
+      <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">Liez votre compte au bot Telegram KAMER VPN : créez des codes clients, suivez vos gains, demandez vos versements et soyez prévenu de chaque vente, directement dans Telegram.</p>
+      <button class="btn btn-primary" style="width:100%;" onclick="botLinkMe()">Lier mon Telegram</button>
+      <div id="bot-link" style="margin-top:12px;"></div>
     </div>
 
     <div class="card"><div class="card-header"><h3>Mes ventes</h3></div>${payOrdersHtml(o.data || [], false)}</div>`;
