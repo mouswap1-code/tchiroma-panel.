@@ -255,6 +255,18 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 // KAMER VPN panel — partie 1/4 (ne pas modifier l'ordre)
 window.__kvParts = (window.__kvParts || []).concat(1);
 const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
+// Admin : les pages n'affichent que TON espace (les serveurs, codes et appareils des partenaires restent chez eux).
+// Un partenaire, lui, ne reçoit de toute façon que les siens (règles Supabase).
+(() => {
+  const from = db.from.bind(db);
+  db.from = (t) => {
+    const q = from(t);
+    if (!['codes', 'devices', 'servers'].includes(t) || !(typeof state !== 'undefined' && state.ownSpace)) return q;
+    const sel = q.select.bind(q);
+    q.select = (...a) => sel(...a).is('tenant', null);
+    return q;
+  };
+})();
 const state = { user: null, role: null, credits: 0, currentPage: 'dashboard', realtimeSub: null };
 const isDeviceExpired = (d) => !!d && !!d.expires_at && new Date(d.expires_at) < Date.now();
 const fmtGo = (g) => { g = Number(g) || 0; return g < 1 ? `${Math.round(g * 1024)} Mo` : `${g.toFixed(g >= 10 ? 1 : 2)} Go`; };
@@ -302,6 +314,7 @@ async function kvMyAccount() {
   box.innerHTML = `<div class="card test-card" style="margin-bottom:24px;">
     <div class="card-header"><h3>Mon compte revendeur</h3>${me.expired ? '<span class="badge badge-danger">Expiré</span>' : (days !== null && days <= 7 ? `<span class="badge badge-warning">Expire dans ${days} j</span>` : '<span class="badge badge-success">Actif</span>')}</div>
     ${me.expired ? '<p style="color:var(--danger); font-size:13px; margin-bottom:12px;">Votre compte a expiré : vous ne pouvez plus créer ni modifier de clients. Contactez l\'administrateur.</p>' : ''}
+    ${me.parent_id && !me.parent_ok ? `<p style="color:var(--danger); font-size:13px; margin-bottom:12px;">Le compte de votre fournisseur${me.parent_nom ? ' (' + kvEsc(me.parent_nom) + ')' : ''} est suspendu ou expiré : vous ne pouvez plus créer de clients pour l'instant. Contactez-le.</p>` : ''}
     <div class="test-meter"><div class="row"><span>Stock de Go</span><b>${pool ? fmtGo(used) + ' / ' + fmtGo(pool) : 'Illimité'}</b></div>${pool ? `<div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${pct >= 90 ? 'background:#E5484D;' : ''}"></div></div><small style="color:var(--text-muted); font-size:12px;">Il vous reste <b style="color:var(--gold-text)">${fmtGo(Math.max(0, pool - used))}</b> à distribuer</small>` : ''}</div>
     <div class="client-badges">
       <span class="badge badge-blue">👥 ${me.codes}${me.max_codes ? ' / ' + me.max_codes : ''} codes</span>
@@ -312,11 +325,19 @@ async function kvMyAccount() {
     </div></div>`;
 }
 
+function kvPartnerBanner() {
+  const me = state.me || {};
+  const days = me.expires_at ? Math.ceil((new Date(me.expires_at) - Date.now()) / 864e5) : null;
+  return `<div class="card test-card" style="margin-bottom:24px;"><div class="card-header"><h3>🤝 Mon espace partenaire</h3>${days !== null && days <= 7 ? `<span class="badge badge-warning">Expire dans ${days} j</span>` : '<span class="badge badge-success">Actif</span>'}</div>
+    <p style="color:var(--text-muted); font-size:13px;">Abonnement ${me.expires_at ? 'jusqu\'au <b>' + fmtDate(me.expires_at) + '</b>' : 'sans date de fin'}. Ajoutez vos serveurs dans <b>Configurations</b>, créez vos clients et vos revendeurs : personne d'autre ne les voit.${days !== null && days <= 7 ? ' Pensez à renouveler auprès de KAMER VPN' + (me.owner_nom ? ' (' + kvEsc(me.owner_nom) + ')' : '') + '.' : ''}</p></div>`;
+}
+
 async function renderDashboard() {
   setTimeout(kvMyAccount, 0);
   $('#page-content').innerHTML = `
     <div class="page-header"><h1>Tableau de bord</h1><p>Vue d'ensemble de votre réseau</p></div>
     ${state.role === 'revendeur' ? '<div id="my-account"></div>' : ''}
+    ${state.partner ? kvPartnerBanner() : ''}
     <div class="kpi-grid">
       <div class="kpi-card"><div class="kpi-icon blue">${ICONS.devices}</div><div class="kpi-value" id="kpi-total">...</div><div class="kpi-label">Total appareils</div></div>
       <div class="kpi-card"><div class="kpi-icon green">${ICONS.wifi}</div><div class="kpi-value" id="kpi-active">...</div><div class="kpi-label">En ligne (5 min)</div></div>
@@ -1227,8 +1248,8 @@ const kvPanelUrl = () => location.origin + location.pathname;
 
 async function renderAdmin() {
   $('#page-content').innerHTML = `
-    <div class="page-header"><div><h1>Comptes</h1><p>Administrateurs et revendeurs du panel</p></div><button class="btn btn-primary" onclick="openStaffModal()">${ICONS.plus} Créer un compte</button></div>
-    <div class="opt-row" style="margin-bottom:24px;"><div class="input-group" style="margin:0; flex:2;"><input type="search" id="staff-search" placeholder="Rechercher un nom, un e-mail..."></div><div class="input-group" style="margin:0;"><select id="staff-type"><option value="all">Tous</option><option value="revendeur">Revendeurs</option><option value="admin">Admins</option></select></div></div>
+    <div class="page-header"><div><h1>${state.partner ? 'Mes revendeurs' : 'Comptes'}</h1><p>${state.partner ? 'Les revendeurs de votre espace partenaire' : 'Administrateurs, partenaires et revendeurs du panel'}</p></div><button class="btn btn-primary" onclick="openStaffModal()">${ICONS.plus} ${state.partner ? 'Nouveau revendeur' : 'Créer un compte'}</button></div>
+    <div class="opt-row" style="margin-bottom:24px;"><div class="input-group" style="margin:0; flex:2;"><input type="search" id="staff-search" placeholder="Rechercher un nom, un e-mail..."></div><div class="input-group" style="margin:0;${state.partner ? 'display:none;' : ''}"><select id="staff-type"><option value="all">Tous (mon espace)</option><option value="revendeur">Revendeurs</option><option value="partenaire">🤝 Partenaires</option><option value="admin">Admins</option><option value="sub">Revendeurs des partenaires</option></select></div></div>
     <div id="staff-list"><p style="color:var(--text-muted);">Chargement...</p></div>`;
   const [{ data, error }, { data: servers }] = await Promise.all([db.rpc('panel_staff_list'), db.from('servers').select('id, nom')]);
   const box = $('#staff-list'); if (!box) return;
@@ -1236,13 +1257,15 @@ async function renderAdmin() {
   window.__kvStaff = data || []; window.__kvServers = servers || [];
   const draw = () => {
     const f = ($('#staff-search').value || '').toLowerCase(), k = $('#staff-type').value;
-    const list = window.__kvStaff.filter(a => (k === 'all' || a.role === k) && `${a.nom || ''} ${a.email || ''} ${a.phone || ''}`.toLowerCase().includes(f));
+    const list = window.__kvStaff.filter(a => (state.partner || (k === 'sub' ? !!a.parent_id : (!a.parent_id && (k === 'all' || a.role === k))))
+      && `${a.nom || ''} ${a.email || ''} ${a.phone || ''}`.toLowerCase().includes(f));
     box.innerHTML = list.length ? list.map(kvStaffCard).join('') : '<div class="card"><p style="color:var(--text-muted);">Aucun compte.</p></div>';
   };
   $('#staff-search').oninput = draw; $('#staff-type').onchange = draw; draw();
 }
 
 function kvStaffCard(a) {
+  if (a.role === 'partenaire') return kvPartnerCard(a);
   const isRes = a.role === 'revendeur';
   const expired = a.expires_at && new Date(a.expires_at) < new Date();
   const days = a.expires_at ? Math.ceil((new Date(a.expires_at) - Date.now()) / 864e5) : null;
@@ -1254,9 +1277,9 @@ function kvStaffCard(a) {
   const srv = a.allowed_servers ? a.allowed_servers.map(id => (window.__kvServers.find(x => String(x.id) === String(id)) || {}).nom).filter(Boolean) : null;
   const uid = kvEsc(a.user_id);
   return `<div class="client-card ${isRes ? '' : 'test-card'}" style="margin-bottom:16px;">
-    <div class="client-name">${isRes ? '🧑‍💼' : '👑'} ${kvEsc(a.nom || a.email || 'Compte')} ${a.is_me ? '<span class="badge badge-blue">Vous</span>' : ''}</div>
+    <div class="client-name">${isRes ? '🧑‍💼' : '👑'} ${kvEsc(a.nom || a.email || 'Compte')} ${a.is_me ? '<span class="badge badge-blue">Vous</span>' : ''} ${a.is_owner ? '<span class="badge badge-warning">Propriétaire</span>' : ''}</div>
     <div class="client-date">${kvEsc(a.email || '')}${a.phone ? ' · 📞 ' + kvEsc(a.phone) : ''}<br>${a.last_sign_in_at ? 'Dernière connexion : ' + kvDateTime(a.last_sign_in_at) : 'Jamais connecté'}</div>
-    <div class="client-badges"><span class="badge badge-blue">${isRes ? 'Revendeur' : 'Admin'}</span>${state}</div>
+    <div class="client-badges"><span class="badge badge-blue">${isRes ? 'Revendeur' : 'Admin'}</span>${a.parent_nom && !state.partner ? `<span class="badge badge-blue">🤝 chez ${kvEsc(a.parent_nom)}</span>` : ''}${state}</div>
     ${isRes ? `
     <div class="test-meter"><div class="row"><span>Stock de Go distribué</span><b>${pool ? fmtGo(used) + ' / ' + fmtGo(pool) : fmtGo(used) + ' · illimité'}</b></div>${pool ? `<div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${pct >= 90 ? 'background:#E5484D;' : ''}"></div></div>` : ''}</div>
     <div class="client-badges">
@@ -1270,14 +1293,54 @@ function kvStaffCard(a) {
       <span class="badge badge-blue">🖥️ ${srv ? (srv.length ? kvEsc(srv.join(', ')) : 'aucun serveur') : 'Tous les serveurs'}</span>
     </div>` : ''}
     <div class="item-actions" style="justify-content:flex-end; flex-wrap:wrap;">
+      ${a.is_owner && !a.is_me ? '<small style="color:var(--text-muted);">🔒 Seul le propriétaire peut modifier ce compte</small>' : `
       <button class="btn btn-sm btn-primary" onclick="openStaffModal('${uid}')">Modifier</button>
       <button class="btn btn-sm btn-glass" onclick="staffPassword('${uid}')">Mot de passe</button>
-      ${a.is_me ? '' : `<button class="btn btn-sm ${a.active ? 'btn-danger' : 'btn-primary'}" onclick="staffToggle('${uid}', ${!a.active})">${a.active ? 'Suspendre' : 'Réactiver'}</button>`}
+      ${a.is_me ? '' : `<button class="btn btn-sm ${a.active ? 'btn-danger' : 'btn-primary'}" onclick="staffToggle('${uid}', ${!a.active})">${a.active ? 'Suspendre' : 'Réactiver'}</button>`}`}
       ${isRes ? `<button class="btn btn-sm btn-glass" onclick="staffQuota('${uid}')">📦 Quota</button>` : ''}
       ${isRes && a.codes ? `<button class="btn btn-sm btn-glass" onclick="staffClients('${uid}')">Ses clients…</button>` : ''}
-      ${a.is_me ? '' : `<button class="btn btn-sm btn-danger" onclick="staffDelete('${uid}')">Supprimer</button>`}
+      ${a.is_me || a.is_owner ? '' : `<button class="btn btn-sm btn-danger" onclick="staffDelete('${uid}')">Supprimer</button>`}
     </div></div>`;
 }
+
+// Carte d'un partenaire (son propre espace : serveurs, revendeurs, clients)
+function kvPartnerCard(a) {
+  const exp = a.expires_at ? new Date(a.expires_at) : null;
+  const days = exp ? Math.ceil((exp - Date.now()) / 864e5) : null;
+  const st = !a.active ? '<span class="badge badge-danger">Suspendu</span>'
+    : (exp && days <= 0) ? '<span class="badge badge-danger">Abonnement expiré</span>'
+    : (days !== null && days <= 7) ? `<span class="badge badge-warning">Expire dans ${days} j</span>`
+    : '<span class="badge badge-success">Actif</span>';
+  const uid = kvEsc(a.user_id);
+  const renew = (d, l) => `<button class="btn btn-sm btn-glass" onclick="partnerRenew('${uid}', ${d})">${l}</button>`;
+  return `<div class="client-card test-card" style="margin-bottom:16px;">
+    <div class="client-name">🤝 ${kvEsc(a.nom || a.email || 'Partenaire')}</div>
+    <div class="client-date">${kvEsc(a.email || '')}${a.phone ? ' · 📞 ' + kvEsc(a.phone) : ''}<br>${a.last_sign_in_at ? 'Dernière connexion : ' + kvDateTime(a.last_sign_in_at) : 'Jamais connecté'}</div>
+    <div class="client-badges"><span class="badge badge-blue">Partenaire</span>${st}<span class="badge badge-blue">📅 ${exp ? 'Abonnement jusqu\'au ' + fmtDate(a.expires_at) : 'Sans date de fin'}</span></div>
+    <div class="client-badges">
+      <span class="badge badge-blue">🖥️ ${a.p_servers || 0} serveur(s)</span>
+      <span class="badge badge-blue">🧑‍💼 ${a.p_sellers || 0} revendeur(s)</span>
+      <span class="badge badge-blue">👥 ${a.p_clients || 0} client(s)</span>
+      <span class="badge badge-blue">📶 ${a.p_online || 0} en ligne</span>
+    </div>
+    <div class="item-actions" style="justify-content:flex-end; flex-wrap:wrap;">
+      ${renew(30, '+1 mois')}${renew(90, '+3 mois')}
+      <button class="btn btn-sm btn-primary" onclick="openStaffModal('${uid}')">Modifier</button>
+      <button class="btn btn-sm btn-glass" onclick="staffPassword('${uid}')">Mot de passe</button>
+      <button class="btn btn-sm ${a.active ? 'btn-danger' : 'btn-primary'}" onclick="staffToggle('${uid}', ${!a.active})">${a.active ? 'Suspendre' : 'Réactiver'}</button>
+      <button class="btn btn-sm btn-danger" onclick="staffDelete('${uid}')">Supprimer</button>
+    </div></div>`;
+}
+// Renouveler : ajoute la durée à partir d'aujourd'hui, ou de la fin actuelle si elle est encore à venir
+window.partnerRenew = async (uid, d) => {
+  const a = window.__kvStaff.find(x => x.user_id === uid); if (!a) return;
+  const base = a.expires_at && new Date(a.expires_at) > new Date() ? new Date(a.expires_at) : new Date();
+  const next = new Date(base.getTime() + d * 864e5);
+  if (!confirm(`Prolonger l'abonnement de ${a.nom || a.email} jusqu'au ${next.toLocaleDateString('fr-FR')} ?`)) return;
+  const { error } = await db.rpc('panel_staff_update', { p_user_id: uid, p: { expires_at: next.toISOString(), active: true } });
+  if (error) return showToast(error.message, 'err');
+  showToast('Abonnement prolongé'); renderAdmin();
+};
 
 window.openStaffModal = (uid) => {
   const a = uid ? window.__kvStaff.find(x => x.user_id === uid) : null;
@@ -1287,13 +1350,18 @@ window.openStaffModal = (uid) => {
   const chip = (lbl, d) => `<span class="chip" onclick="kvSetExp(${d})">${lbl}</span>`;
   document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="staff-modal"><div class="modal-content"><div class="modal-header"><h3>${a ? 'Modifier le compte' : 'Nouveau compte'}</h3><button class="modal-close" onclick="document.getElementById('staff-modal').remove()">✕</button></div>
   <form id="staff-form">
-    <div class="input-group"><label>Type de compte</label><select id="st-role" ${a?.is_me ? 'disabled' : ''}><option value="revendeur" ${role === 'revendeur' ? 'selected' : ''}>Revendeur (gère uniquement ses clients)</option><option value="admin" ${role === 'admin' ? 'selected' : ''}>Administrateur (accès complet)</option></select></div>
+    <div class="input-group"><label>Type de compte</label><select id="st-role" ${a?.is_me || state.partner ? 'disabled' : ''}><option value="revendeur" ${role === 'revendeur' ? 'selected' : ''}>Revendeur (gère uniquement ses clients)</option>${state.isOwner || role === 'partenaire' ? `<option value="partenaire" ${role === 'partenaire' ? 'selected' : ''}>🤝 Partenaire (son propre espace, ses serveurs)</option>` : ''}${state.isOwner || role === 'admin' ? `<option value="admin" ${role === 'admin' ? 'selected' : ''}>Administrateur (accès complet à TON espace)</option>` : ''}</select></div>
     <div class="opt-row">
       <div class="input-group"><label>Nom</label><input id="st-nom" value="${kvEsc(a?.nom || '')}" placeholder="Ex : Lamin Boutique" required></div>
       <div class="input-group"><label>Téléphone / WhatsApp</label><input id="st-phone" value="${kvEsc(a?.phone || '')}" placeholder="6XX XX XX XX"></div>
     </div>
     <div class="input-group"><label>E-mail de connexion</label><input type="email" id="st-email" value="${kvEsc(a?.email || '')}" ${a ? 'readonly style="opacity:.6"' : 'required'} placeholder="revendeur@gmail.com"></div>
     ${a ? '' : `<div class="input-group"><label>Mot de passe</label><div class="opt-row"><input id="st-pwd" value="${kvPwd()}" minlength="6" required style="flex:2; font-family:'JetBrains Mono',monospace;"><button type="button" class="btn btn-glass" onclick="document.getElementById('st-pwd').value=kvPwd()">Générer</button></div></div>`}
+    <div id="st-part" style="display:${role === 'partenaire' ? 'block' : 'none'};">
+      <div class="input-group"><label>Fin de l'abonnement partenaire</label><input type="date" id="st-pexp" value="${a?.expires_at ? new Date(a.expires_at).toISOString().slice(0, 10) : new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)}">
+        <div class="chips"><span class="chip" onclick="kvSetPExp(30)">1 mois</span><span class="chip" onclick="kvSetPExp(90)">3 mois</span><span class="chip" onclick="kvSetPExp(180)">6 mois</span><span class="chip" onclick="kvSetPExp(365)">1 an</span></div></div>
+      <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">Le partenaire a son propre espace : il ajoute SES serveurs, crée SES codes et SES revendeurs. Il ne voit ni tes clients, ni tes serveurs, ni tes réglages (paiement, Telegram, bot, forfait gratuit, mises à jour). À la fin de l'abonnement, son panel se bloque ; ses clients gardent leur accès.</p>
+    </div>
     <div id="st-res" style="display:${role === 'revendeur' ? 'block' : 'none'};">
       <div class="input-group"><label>Fin du compte revendeur</label><input type="date" id="st-exp" value="${a?.expires_at ? new Date(a.expires_at).toISOString().slice(0, 10) : ''}">
         <div class="chips">${chip('1 mois', 30)}${chip('3 mois', 90)}${chip('6 mois', 180)}${chip('1 an', 365)}<span class="chip" onclick="document.getElementById('st-exp').value=''">Sans fin</span></div></div>
@@ -1310,7 +1378,7 @@ window.openStaffModal = (uid) => {
     </div>
     <button type="submit" class="btn btn-primary" style="width:100%;">${a ? 'Enregistrer' : 'Créer le compte'}</button>
   </form></div></div>`;
-  $('#st-role').onchange = (e) => { $('#st-res').style.display = e.target.value === 'revendeur' ? 'block' : 'none'; };
+  $('#st-role').onchange = (e) => { $('#st-res').style.display = e.target.value === 'revendeur' ? 'block' : 'none'; $('#st-part').style.display = e.target.value === 'partenaire' ? 'block' : 'none'; };
   $('#staff-form').onsubmit = async (e) => {
     e.preventDefault();
     const btn = e.target.querySelector('button[type=submit]');
@@ -1327,6 +1395,9 @@ window.openStaffModal = (uid) => {
         can_test: $('#st-test').checked,
         allowed_servers: checked.length === window.__kvServers.length ? null : checked,
       });
+    } else if (r === 'partenaire') {
+      if (!$('#st-pexp').value) return showToast('Indiquez la fin de l\'abonnement', 'err');
+      Object.assign(p, { expires_at: new Date($('#st-pexp').value + 'T23:59:00').toISOString(), data_pool_gb: '', max_codes: '', max_days: '', can_test: true, allowed_servers: null });
     } else {
       Object.assign(p, { expires_at: '', data_pool_gb: '', max_codes: '', max_days: '', can_test: true, allowed_servers: null });
     }
@@ -1342,11 +1413,12 @@ window.openStaffModal = (uid) => {
     renderAdmin();
   };
 };
+window.kvSetPExp = (d) => { $('#st-pexp').value = new Date(Date.now() + d * 864e5).toISOString().slice(0, 10); };
 window.kvSetExp = (d) => { const x = new Date(Date.now() + d * 864e5); $('#st-exp').value = x.toISOString().slice(0, 10); };
 window.kvPwd = kvPwd;
 
 function kvShowAccess(nom, email, pwd, role) {
-  const msg = `Bonjour ${nom || ''} 👋\n\nVotre accès ${role === 'admin' ? 'administrateur' : 'revendeur'} au panel *KAMER VPN* 🇨🇲 :\n\n🌐 ${kvPanelUrl()}\n📧 ${email}\n🔑 ${pwd}\n\nGardez ces informations secrètes.`;
+  const msg = `Bonjour ${nom || ''} 👋\n\nVotre accès ${role === 'admin' ? 'administrateur' : role === 'partenaire' ? 'partenaire' : 'revendeur'} au panel *KAMER VPN* 🇨🇲 :\n\n🌐 ${kvPanelUrl()}\n📧 ${email}\n🔑 ${pwd}\n\nGardez ces informations secrètes.`;
   document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="access-modal"><div class="modal-content"><div class="modal-header"><h3>Accès prêt ✅</h3><button class="modal-close" onclick="document.getElementById('access-modal').remove()">✕</button></div>
     <p style="color:var(--text-muted); font-size:13px; margin-bottom:10px;">Envoyez ces informations à la personne. Le mot de passe n'est affiché qu'une seule fois.</p>
     <div class="input-group"><textarea id="access-text" style="height:190px; font-size:13px; line-height:1.5;">${kvEsc(msg)}</textarea></div>
@@ -1926,11 +1998,11 @@ window.payRequest = async () => {
 window.renderPay = renderPay;
 
 // --- ROUTEUR ---
-const routes = { dashboard: { label: 'Tableau de bord', icon: ICONS.dashboard, render: renderDashboard }, devices: { label: 'Appareils', icon: ICONS.devices, render: renderDevices }, configs: { label: 'Configurations', icon: ICONS.configs, render: renderConfigs, adminOnly: true }, clients: { label: 'Gestion Clients', icon: ICONS.clients, render: renderClients }, free: { label: 'Forfait gratuit', icon: ICONS.gift, render: renderFree, adminOnly: true }, app: { label: 'Application', icon: ICONS.configs, render: renderAppPage, adminOnly: true }, pay: { label: 'Paiements', icon: ICONS.pay, render: renderPay }, admin: { label: 'Comptes', icon: ICONS.admin, render: renderAdmin, adminOnly: true } };
+const routes = { dashboard: { label: 'Tableau de bord', icon: ICONS.dashboard, render: renderDashboard }, devices: { label: 'Appareils', icon: ICONS.devices, render: renderDevices }, configs: { label: 'Configurations', icon: ICONS.configs, render: renderConfigs, adminOnly: true }, clients: { label: 'Gestion Clients', icon: ICONS.clients, render: renderClients }, free: { label: 'Forfait gratuit', icon: ICONS.gift, render: renderFree, adminOnly: true, noPartner: true }, app: { label: 'Application', icon: ICONS.configs, render: renderAppPage, adminOnly: true, noPartner: true }, pay: { label: 'Paiements', icon: ICONS.pay, render: renderPay, noPartner: true }, admin: { label: 'Comptes', icon: ICONS.admin, render: renderAdmin, adminOnly: true } };
 function navigate(page) {
-  if (!routes[page]) return; if (routes[page].adminOnly && state.role !== 'admin') return showToast('Accès refusé', 'err');
+  if (!routes[page]) return; if ((routes[page].adminOnly && state.role !== 'admin') || (routes[page].noPartner && state.partner)) return showToast('Accès refusé', 'err');
   state.currentPage = page;
-  $('#nav-links').innerHTML = Object.entries(routes).filter(([k, r]) => !r.adminOnly || state.role === 'admin').map(([k, r]) => `<a href="#" class="${k === page ? 'active' : ''}" onclick="event.preventDefault(); navigate('${k}')">${r.icon} ${r.label}</a>`).join('');
+  $('#nav-links').innerHTML = Object.entries(routes).filter(([k, r]) => (!r.adminOnly || state.role === 'admin') && !(r.noPartner && state.partner)).map(([k, r]) => `<a href="#" class="${k === page ? 'active' : ''}" onclick="event.preventDefault(); navigate('${k}')">${r.icon} ${r.label}</a>`).join('');
   $('#sidebar').classList.remove('open'); routes[page].render();
 }
 
@@ -1950,11 +2022,20 @@ async function kvInit() {
     $('#login-error').textContent = 'Votre compte est suspendu. Contactez l\'administrateur.';
     return;
   }
-  state.user = session.user; state.role = adminData.role; state.credits = adminData.credits || 0;
-  $('#user-email').textContent = session.user.email; $('#user-role').textContent = state.role === 'admin' ? 'Admin' : 'Revendeur'; $('#user-avatar').textContent = session.user.email.charAt(0).toUpperCase();
+  state.partner = adminData.role === 'partenaire';
+  if (state.partner && state.me && state.me.expired) {
+    await db.auth.signOut();
+    $('#login-error').textContent = `Votre abonnement partenaire a expiré le ${fmtDate(state.me.expires_at)}. Contactez KAMER VPN pour le renouveler : vos clients gardent leur accès en attendant.`;
+    return;
+  }
+  state.user = session.user; state.role = state.partner ? 'admin' : adminData.role; state.credits = adminData.credits || 0;
+  state.isOwner = !!(state.me && state.me.is_owner);
+  // (seulement si le SQL « partenaires » est installé : panel_me renvoie alors is_owner)
+  state.ownSpace = state.role === 'admin' && !state.partner && !!state.me && 'is_owner' in state.me;
+  $('#user-email').textContent = session.user.email; $('#user-role').textContent = state.partner ? 'Partenaire' : state.isOwner ? 'Propriétaire' : state.role === 'admin' ? 'Admin' : 'Revendeur'; $('#user-avatar').textContent = session.user.email.charAt(0).toUpperCase();
   $('#login-screen').classList.add('hidden'); $('#app').classList.remove('hidden');
   // Lien d'une notification Telegram (…/#pay-confirm-12) : on ouvre directement la confirmation
-  navigate(/^#pay/.test(location.hash) && routes.pay ? 'pay' : 'dashboard');
+  navigate(/^#pay/.test(location.hash) && routes.pay && !state.partner ? 'pay' : 'dashboard');
 }
 $('#login-form').onsubmit = async (e) => { e.preventDefault(); const btn = $('#login-btn'); btn.disabled = true; btn.textContent = 'Connexion...'; let error; try { ({ error } = await db.auth.signInWithPassword({ email: $('#login-email').value.trim(), password: $('#login-password').value })); } catch (ex) { error = ex; } btn.disabled = false; btn.textContent = 'Se connecter'; if (error) $('#login-error').textContent = /invalid login/i.test(error.message || '') ? 'E-mail ou mot de passe incorrect.' : (error.message || String(error)); else { $('#login-error').textContent = ''; init(); } };
 const kvVer = document.getElementById('panel-ver');
