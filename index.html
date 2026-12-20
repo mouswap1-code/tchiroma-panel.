@@ -490,7 +490,7 @@ window.kvV2rayTools = () => {
   box.id = 'vt-box';
   box.style.cssText = 'border:1px dashed var(--border, #444); border-radius:10px; padding:12px; margin:8px 0;';
   box.innerHTML = `<p style="margin:0 0 8px; font-weight:600;">⚡ Générateur de configuration</p>
-    <div class="input-group"><label>Méthode</label><select id="vt-mode"><option value="vless">VLESS · TCP · Payload</option><option value="vmess">VMess · WebSocket</option><option value="trojan">Trojan · WebSocket SSL/TLS</option></select></div>
+    <div class="input-group"><label>Méthode</label><select id="vt-mode"><option value="vless">VLESS · TCP · Payload</option><option value="vless_ws">VLESS · WebSocket SSL/TLS</option><option value="vmess">VMess · WebSocket</option><option value="trojan">Trojan · WebSocket SSL/TLS</option></select></div>
     <div class="grid-2">
       <div class="input-group"><label>Target server (IP / domaine)</label><input id="vt-addr" placeholder="tipsamki.tk"></div>
       <div class="input-group"><label>Port</label><input id="vt-port" type="number" placeholder="443"></div>
@@ -512,7 +512,7 @@ window.kvV2rayTools = () => {
   ta.parentNode.insertBefore(box, ta);
 
   const vtApply = (m) => {
-    const ws = (m === 'trojan' || m === 'vmess'); // path / sni / header host
+    const ws = (m === 'trojan' || m === 'vmess' || m === 'vless_ws'); // path / sni / header host
     box.querySelectorAll('.vt-ws').forEach(e => e.style.display = ws ? '' : 'none');
     document.getElementById('vt-uuid-g').style.display = (m === 'trojan') ? 'none' : '';
     document.getElementById('vt-pass-g').style.display = (m === 'trojan') ? '' : 'none';
@@ -545,10 +545,17 @@ window.kvV2rayTools = () => {
       document.getElementById('vt-hhost').value = st.wsSettings?.headers?.Host || '';
     } else {
       const vn = ob.settings.vnext[0];
+      const isWs = st.network === 'ws';
+      document.getElementById('vt-mode').value = isWs ? 'vless_ws' : 'vless'; vtApply(isWs ? 'vless_ws' : 'vless');
       document.getElementById('vt-addr').value = vn.address || '';
       document.getElementById('vt-port').value = vn.port || '';
       document.getElementById('vt-uuid').value = vn.users?.[0]?.id || '';
       document.getElementById('vt-tls').checked = st.security === 'tls';
+      if (isWs) {
+        document.getElementById('vt-path').value = st.wsSettings?.path || '';
+        document.getElementById('vt-sni').value = st.tlsSettings?.serverName || '';
+        document.getElementById('vt-hhost').value = st.wsSettings?.headers?.Host || '';
+      }
     }
     const relay = JSON.parse(ta.value).outbounds.find(o => o.tag === 'relay');
     if (relay?.settings?.servers?.[0]) document.getElementById('vt-proxy').value = relay.settings.servers[0].address + ':' + relay.settings.servers[0].port;
@@ -588,6 +595,21 @@ window.kvV2rayTools = () => {
       outbound = {
         tag: 'proxy', protocol: 'trojan',
         settings: { servers: [{ address: addr, port, password: pass }] },
+        streamSettings: {
+          network: 'ws', security: 'tls',
+          tlsSettings: { serverName: sni, allowInsecure: true },
+          wsSettings: { path, headers: { Host: hhost } }
+        }
+      };
+    } else if (mode === 'vless_ws') {
+      const uuid = document.getElementById('vt-uuid').value.trim();
+      const path = document.getElementById('vt-path').value.trim() || '/';
+      const sni = document.getElementById('vt-sni').value.trim() || addr;
+      const hhost = document.getElementById('vt-hhost').value.trim() || sni;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid)) return showToast('UUID invalide', 'err');
+      outbound = {
+        tag: 'proxy', protocol: 'vless',
+        settings: { vnext: [{ address: addr, port, users: [{ id: uuid, encryption: 'none' }] }] },
         streamSettings: {
           network: 'ws', security: 'tls',
           tlsSettings: { serverName: sni, allowInsecure: true },
