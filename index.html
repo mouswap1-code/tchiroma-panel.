@@ -474,6 +474,45 @@ window.editDeviceExpiry = (id, current) => {
 };
 window.toggleBlock = async (id, currentStatus) => { await db.from('devices').update({ bloque: !currentStatus }).eq('id', id); showToast('Statut mis à jour !'); };
 
+// --- PAYLOADS PRÉ-CHARGÉS (compatibles avec l'app actuelle) ---
+// [cf] = ton domaine Cloudflare (champ SNI) ; [proxy] = IP du proxy (wsHost).
+// Le panel les remplace à l'enregistrement : l'app reçoit le domaine écrit en clair et [host].
+const KV_PAYLOADS = {
+  'WS+SPLIT (DOMAIN PROXY)': 'GET / HTTP/1.1[crlf]Host: [proxy][crlf][crlf][split]ACL / HTTP/1.1[crlf]Host: [cf][crlf]User-Agent: [ua][crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]',
+  'WEBSOCKET (CF)': 'GET / HTTP/1.1[crlf]Host: [cf][crlf]User-Agent: [ua][crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]',
+  'WS+SPLIT (GET)': 'GET / HTTP/1.1[crlf]Host: [proxy][crlf][crlf][split]GET / HTTP/1.1[crlf]Host: [cf][crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]'
+};
+window.kvPayloadTools = (type, editing) => {
+  const ta = document.querySelector('#srv-dynamic-fields textarea[id$="Payload"]');
+  if (!ta) return;
+  const wrap = document.createElement('div');
+  wrap.style.cssText = 'display:flex; gap:8px; margin:6px 0;';
+  wrap.innerHTML = `<select id="srv-preset" style="flex:1;"><option value="">— Payloads pré-chargés —</option>${Object.keys(KV_PAYLOADS).map(k => `<option>${k}</option>`).join('')}</select><button type="button" class="btn btn-sm btn-danger" title="[crlf] ⇄ retours à la ligne" id="srv-swap">⇄</button>`;
+  ta.parentNode.insertBefore(wrap, ta);
+  wrap.querySelector('#srv-preset').onchange = (e) => { if (e.target.value) ta.value = KV_PAYLOADS[e.target.value]; };
+  wrap.querySelector('#srv-swap').onclick = () => { ta.value = ta.value.includes('[crlf]') ? ta.value.replace(/\[crlf\]/g, '\n') : ta.value.replace(/\r?\n/g, '[crlf]'); };
+  if (type === 'WS') {
+    const hints = { wsHost: 'IP Cloudflare, ex. 162.159.128.79', wsPort: '443 = SSL', SNI: 'ton domaine Cloudflare (= [cf])', ServerPort: 'port SSH derrière le WS' };
+    Object.entries(hints).forEach(([k, h]) => { const el = document.getElementById('srv-' + k); if (el && !el.value) el.placeholder = h; });
+  }
+  // Avant l'enregistrement : [crlf] partout, [cf] -> domaine (SNI), [proxy] -> [host]
+  const form = document.getElementById('server-form');
+  if (form && !form.__kvFix) {
+    form.__kvFix = true;
+    form.addEventListener('submit', (e) => {
+      const t = document.querySelector('#srv-dynamic-fields textarea[id$="Payload"]');
+      if (!t) return;
+      let v = t.value.replace(/\r?\n/g, '[crlf]');
+      if (v.includes('[cf]')) {
+        const d = (document.getElementById('srv-SNI')?.value || document.getElementById('srv-wsHost')?.value || '').trim();
+        if (!d) { e.preventDefault(); e.stopImmediatePropagation(); return showToast('Remplis le champ SNI (ton domaine) pour remplacer [cf]', 'err'); }
+        v = v.replace(/\[cf\]/g, d);
+      }
+      t.value = v.replace(/\[proxy\]/g, '[host]');
+    }, true);
+  }
+};
+
 // --- CONFIGS VPN ---
 async function renderConfigs() {
   $('#page-content').innerHTML = `
@@ -490,7 +529,7 @@ async function renderConfigs() {
 }
 
 window.openAddServerModal = () => {
-  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaObfs hysteriaVersion hysteriaReceiveWindow'], SB:['sing-box (lien ou JSON)','sbConfig'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
+  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaObfs hysteriaVersion hysteriaReceiveWindow'], SB:['sing-box (lien ou JSON)','sbConfig'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort SNI wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
   document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="srv-modal"><div class="modal-content"><div class="modal-header"><h3>Ajouter un serveur</h3><button class="modal-close" onclick="document.getElementById('srv-modal').remove()">✕</button></div><form id="server-form"><div class="grid-2"><div class="input-group"><label>Protocole</label><select id="srv-type"></select></div><div class="input-group"><label>Nom</label><input id="srv-name" required></div><div class="input-group"><label>Pays</label><input id="srv-desc"></div><div class="input-group"><label>Drapeau</label><input id="srv-flag"></div></div><div id="srv-dynamic-fields"></div><button type="submit" class="btn btn-primary" style="width:100%; margin-top:10px;">Enregistrer</button></form></div></div>`;
   const select = $('#srv-type'); Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k)));
   const drawDynamicFields = (values={}) => {
@@ -498,7 +537,7 @@ window.openAddServerModal = () => {
     TYPES[select.value][1].split(' ').forEach(k => { const isBig = /Payload|Json|Headers|Config/.test(k); box.innerHTML += `<div class="input-group"><label>${k}</label>${isBig ? `<textarea id="srv-${k}" rows="3">${values[k]||''}</textarea>` : `<input id="srv-${k}" value="${values[k]||''}">`}</div>`; });
     box.innerHTML += '</div>';
   };
-  select.onchange = () => drawDynamicFields(); drawDynamicFields();
+  select.onchange = () => { drawDynamicFields(); kvPayloadTools(select.value); }; drawDynamicFields(); kvPayloadTools(select.value);
   $('#server-form').onsubmit = async (e) => {
     e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true;
     const data = { MyServer: $('#srv-desc').value, Flag: $('#srv-flag').value };
@@ -513,7 +552,7 @@ window.openAddServerModal = () => {
 
 window.openEditServerModal = async (id) => {
   const { data: s } = await db.from('servers').select('*').eq('id', id).single();
-  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaObfs hysteriaVersion hysteriaReceiveWindow'], SB:['sing-box (lien ou JSON)','sbConfig'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
+  const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaObfs hysteriaVersion hysteriaReceiveWindow'], SB:['sing-box (lien ou JSON)','sbConfig'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort SNI wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
   document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="srv-modal"><div class="modal-content"><div class="modal-header"><h3>Modifier un serveur</h3><button class="modal-close" onclick="document.getElementById('srv-modal').remove()">✕</button></div><form id="server-form"><div class="grid-2"><div class="input-group"><label>Protocole</label><select id="srv-type"></select></div><div class="input-group"><label>Nom</label><input id="srv-name" value="${s.nom}" required></div><div class="input-group"><label>Pays</label><input id="srv-desc" value="${s.data?.MyServer||''}"></div><div class="input-group"><label>Drapeau</label><input id="srv-flag" value="${s.data?.Flag||''}"></div></div><div id="srv-dynamic-fields"></div><button type="submit" class="btn btn-primary" style="width:100%; margin-top:10px;">Mettre à jour</button></form></div></div>`;
   const select = $('#srv-type'); Object.entries(TYPES).forEach(([k,t])=>select.add(new Option(t[0],k))); select.value = s.type;
   const drawDynamicFields = (values={}) => {
@@ -521,7 +560,7 @@ window.openEditServerModal = async (id) => {
     TYPES[select.value][1].split(' ').forEach(k => { const isBig = /Payload|Json|Headers|Config/.test(k); box.innerHTML += `<div class="input-group"><label>${k}</label>${isBig ? `<textarea id="srv-${k}" rows="3">${values[k]||''}</textarea>` : `<input id="srv-${k}" value="${values[k]||''}">`}</div>`; });
     box.innerHTML += '</div>';
   };
-  select.onchange = () => drawDynamicFields(); drawDynamicFields(s.data);
+  select.onchange = () => { drawDynamicFields(); kvPayloadTools(select.value); }; drawDynamicFields(s.data); kvPayloadTools(select.value, true);
   $('#server-form').onsubmit = async (e) => {
     e.preventDefault(); const btn = e.target.querySelector('button'); btn.disabled = true;
     const data = { MyServer: $('#srv-desc').value, Flag: $('#srv-flag').value };
