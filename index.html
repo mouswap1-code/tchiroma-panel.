@@ -482,7 +482,166 @@ const KV_PAYLOADS = {
   'WEBSOCKET (CF)': 'GET / HTTP/1.1[crlf]Host: [cf][crlf]User-Agent: [ua][crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]',
   'WS+SPLIT (GET)': 'GET / HTTP/1.1[crlf]Host: [proxy][crlf][crlf][split]GET / HTTP/1.1[crlf]Host: [cf][crlf]Connection: Upgrade[crlf]Upgrade: websocket[crlf][crlf]'
 };
+// --- GÉNÉRATEUR VLESS TCP + PAYLOAD (style DarkTunnel) -> v2rayJson ---
+window.kvV2rayTools = () => {
+  const ta = document.getElementById('srv-v2rayJson');
+  if (!ta || document.getElementById('vt-box')) return;
+  const box = document.createElement('div');
+  box.id = 'vt-box';
+  box.style.cssText = 'border:1px dashed var(--border, #444); border-radius:10px; padding:12px; margin:8px 0;';
+  box.innerHTML = `<p style="margin:0 0 8px; font-weight:600;">⚡ Générateur de configuration</p>
+    <div class="input-group"><label>Méthode</label><select id="vt-mode"><option value="vless">VLESS · TCP · Payload</option><option value="vmess">VMess · WebSocket</option><option value="trojan">Trojan · WebSocket SSL/TLS</option></select></div>
+    <div class="grid-2">
+      <div class="input-group"><label>Target server (IP / domaine)</label><input id="vt-addr" placeholder="tipsamki.tk"></div>
+      <div class="input-group"><label>Port</label><input id="vt-port" type="number" placeholder="443"></div>
+    </div>
+    <div class="input-group" id="vt-uuid-g"><label>UUID / ID</label><input id="vt-uuid" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"></div>
+    <div class="input-group" id="vt-pass-g" style="display:none;"><label>Password (Trojan)</label><input id="vt-pass" placeholder="rfske9qieff4u5dv"></div>
+    <div class="grid-2 vt-ws" style="display:none;">
+      <div class="input-group"><label>Path</label><input id="vt-path" placeholder="/trojan-ws"></div>
+      <div class="input-group"><label>SNI</label><input id="vt-sni" placeholder="tipsamki.tk"></div>
+    </div>
+    <div class="input-group vt-ws" style="display:none;"><label>Header host</label><input id="vt-hhost" placeholder="tipsamki.tk"></div>
+    <div class="input-group"><label>Proxy (IP:Port) — optionnel</label><input id="vt-proxy" placeholder="157.240.225.38:8080"></div>
+    <div class="input-group"><label>Payload</label><textarea id="vt-payload" rows="2" placeholder="GET / HTTP/1.1[crlf]Host: bug.host.com[crlf]"></textarea></div>
+    <div style="display:flex; gap:16px; flex-wrap:wrap; margin:6px 0 10px; font-size:14px;">
+      <label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" id="vt-mux" checked style="width:auto;"> Mux</label>
+      <label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" id="vt-tls" style="width:auto;"> TLS</label>
+    </div>
+    <button type="button" class="btn btn-primary btn-sm" id="vt-gen" style="width:100%;">Générer le JSON V2Ray ⬇</button>`;
+  ta.parentNode.insertBefore(box, ta);
+
+  const vtApply = (m) => {
+    const ws = (m === 'trojan' || m === 'vmess'); // path / sni / header host
+    box.querySelectorAll('.vt-ws').forEach(e => e.style.display = ws ? '' : 'none');
+    document.getElementById('vt-uuid-g').style.display = (m === 'trojan') ? 'none' : '';
+    document.getElementById('vt-pass-g').style.display = (m === 'trojan') ? '' : 'none';
+    document.getElementById('vt-tls').parentElement.style.display = (m === 'vless') ? '' : 'none';
+  };
+  box.querySelector('#vt-mode').onchange = (e) => vtApply(e.target.value);
+
+  // Pré-remplit depuis un JSON existant (modification)
+  try {
+    const ob = JSON.parse(ta.value).outbounds[0];
+    const st = ob.streamSettings || {}, rq = st.tcpSettings?.header?.request;
+    document.getElementById('vt-mux').checked = !!ob.mux?.enabled;
+    if (ob.protocol === 'trojan') {
+      const srv = ob.settings.servers[0];
+      document.getElementById('vt-mode').value = 'trojan'; vtApply('trojan');
+      document.getElementById('vt-addr').value = srv.address || '';
+      document.getElementById('vt-port').value = srv.port || '';
+      document.getElementById('vt-pass').value = srv.password || '';
+      document.getElementById('vt-path').value = st.wsSettings?.path || '';
+      document.getElementById('vt-sni').value = st.tlsSettings?.serverName || '';
+      document.getElementById('vt-hhost').value = st.wsSettings?.headers?.Host || '';
+    } else if (ob.protocol === 'vmess') {
+      const vn = ob.settings.vnext[0];
+      document.getElementById('vt-mode').value = 'vmess'; vtApply('vmess');
+      document.getElementById('vt-addr').value = vn.address || '';
+      document.getElementById('vt-port').value = vn.port || '';
+      document.getElementById('vt-uuid').value = vn.users?.[0]?.id || '';
+      document.getElementById('vt-path').value = st.wsSettings?.path || '';
+      document.getElementById('vt-sni').value = st.tlsSettings?.serverName || '';
+      document.getElementById('vt-hhost').value = st.wsSettings?.headers?.Host || '';
+    } else {
+      const vn = ob.settings.vnext[0];
+      document.getElementById('vt-addr').value = vn.address || '';
+      document.getElementById('vt-port').value = vn.port || '';
+      document.getElementById('vt-uuid').value = vn.users?.[0]?.id || '';
+      document.getElementById('vt-tls').checked = st.security === 'tls';
+    }
+    const relay = JSON.parse(ta.value).outbounds.find(o => o.tag === 'relay');
+    if (relay?.settings?.servers?.[0]) document.getElementById('vt-proxy').value = relay.settings.servers[0].address + ':' + relay.settings.servers[0].port;
+    if (rq) {
+      let p = `${rq.method || 'GET'} ${(rq.path || ['/'])[0]} HTTP/${rq.version || '1.1'}[crlf]`;
+      Object.entries(rq.headers || {}).forEach(([k, v]) => { p += `${k}: ${[].concat(v)[0]}[crlf]`; });
+      document.getElementById('vt-payload').value = p;
+    }
+  } catch (_) {}
+
+  document.getElementById('vt-gen').onclick = () => {
+    const mode = document.getElementById('vt-mode').value;
+    const addr = document.getElementById('vt-addr').value.trim();
+    const port = parseInt(document.getElementById('vt-port').value, 10);
+    const raw = document.getElementById('vt-payload').value.trim();
+    const proxy = document.getElementById('vt-proxy').value.trim();
+    if (!addr) return showToast('Target server manquant', 'err');
+    if (!(port > 0 && port < 65536)) return showToast('Port invalide', 'err');
+
+    // Lecture du payload : "METHODE [chemin] HTTP/x.x[crlf]En-tête: valeur[crlf]..."
+    const lines = raw.replace(/\\r\\n|\r?\n/g, '[crlf]').split('[crlf]').map(l => l.trim()).filter(Boolean);
+    const first = (lines.shift() || 'GET / HTTP/1.1').split(/\s+/);
+    const method = first[0] && !/^HTTP\//i.test(first[0]) ? first[0].toUpperCase() : 'GET';
+    const ppath = first.find(x => x.startsWith('/')) || '/';
+    const version = ((first.find(x => /^HTTP\//i.test(x)) || 'HTTP/1.1').split('/')[1]) || '1.1';
+    const headers = {};
+    lines.forEach(l => { const i = l.indexOf(':'); if (i > 0) headers[l.slice(0, i).trim()] = [l.slice(i + 1).trim()]; });
+    const host = headers.Host?.[0] || '';
+
+    let outbound;
+    if (mode === 'trojan') {
+      const pass = document.getElementById('vt-pass').value.trim();
+      const path = document.getElementById('vt-path').value.trim() || '/';
+      const sni = document.getElementById('vt-sni').value.trim() || addr;
+      const hhost = document.getElementById('vt-hhost').value.trim() || sni;
+      if (!pass) return showToast('Password Trojan manquant', 'err');
+      outbound = {
+        tag: 'proxy', protocol: 'trojan',
+        settings: { servers: [{ address: addr, port, password: pass }] },
+        streamSettings: {
+          network: 'ws', security: 'tls',
+          tlsSettings: { serverName: sni, allowInsecure: true },
+          wsSettings: { path, headers: { Host: hhost } }
+        }
+      };
+    } else if (mode === 'vmess') {
+      const uuid = document.getElementById('vt-uuid').value.trim();
+      const path = document.getElementById('vt-path').value.trim() || '/';
+      const sni = document.getElementById('vt-sni').value.trim() || addr;
+      const hhost = document.getElementById('vt-hhost').value.trim() || sni;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid)) return showToast('UUID (ID) invalide', 'err');
+      outbound = {
+        tag: 'proxy', protocol: 'vmess',
+        settings: { vnext: [{ address: addr, port, users: [{ id: uuid, alterId: 0, security: 'auto' }] }] },
+        streamSettings: {
+          network: 'ws', security: (port === 443 ? 'tls' : 'none'),
+          tlsSettings: { serverName: sni, allowInsecure: true },
+          wsSettings: { path, headers: { Host: hhost } }
+        }
+      };
+    } else {
+      const uuid = document.getElementById('vt-uuid').value.trim();
+      const tls = document.getElementById('vt-tls').checked;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid)) return showToast('UUID invalide', 'err');
+      if (!headers.Connection) headers.Connection = ['keep-alive'];
+      const stream = { network: 'tcp', security: tls ? 'tls' : 'none' };
+      if (raw) stream.tcpSettings = { header: { type: 'http', request: { version, method, path: [ppath], headers: Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, [].concat(v)])) } } };
+      if (tls) stream.tlsSettings = { serverName: host || addr, allowInsecure: true };
+      outbound = {
+        tag: 'proxy', protocol: 'vless',
+        settings: { vnext: [{ address: addr, port, users: [{ id: uuid, encryption: 'none' }] }] },
+        streamSettings: stream
+      };
+    }
+    if (document.getElementById('vt-mux').checked) outbound.mux = { enabled: true, concurrency: 8 };
+
+    const outbounds = [outbound, { tag: 'direct', protocol: 'freedom' }];
+    // Proxy en amont (front) : l'outbound passe par lui via dialerProxy.
+    if (proxy) {
+      const m = proxy.match(/^(.+):(\d+)$/);
+      if (!m) return showToast('Proxy invalide (IP:Port)', 'err');
+      outbound.streamSettings = outbound.streamSettings || {};
+      outbound.streamSettings.sockopt = { dialerProxy: 'relay' };
+      outbounds.push({ tag: 'relay', protocol: 'http', settings: { servers: [{ address: m[1], port: parseInt(m[2], 10) }] } });
+    }
+    const cfg = { inbounds: [{ port: 10808, protocol: 'socks', settings: { auth: 'noauth', udp: true } }], outbounds };
+    ta.value = JSON.stringify(cfg, null, 2);
+    showToast('JSON généré — clique sur Enregistrer');
+  };
+};
+
 window.kvPayloadTools = (type, editing) => {
+  if (type === 'V') { kvV2rayTools(); return; }
   const ta = document.querySelector('#srv-dynamic-fields textarea[id$="Payload"]');
   if (!ta) return;
   const wrap = document.createElement('div');
