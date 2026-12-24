@@ -383,7 +383,7 @@ async function renderDevices() {
   let serverNames = {};
   const loadDevices = async () => {
     const [{ data }, { data: srv }] = await Promise.all([
-      db.from('devices').select('*, codes(code, nom, expires_at, configs, is_test)').order('last_seen', {ascending: false}),
+      db.from('devices').select('id, device_id, nom, bloque, last_seen, expires_at, data_used_gb, server_usage, codes(code, nom, expires_at, configs, is_test)').order('last_seen', {ascending: false}).limit(500),
       db.from('servers').select('id, nom')
     ]);
     serverNames = Object.fromEntries((srv || []).map(x => [String(x.id), x.nom]));
@@ -395,6 +395,7 @@ async function renderDevices() {
     const filtered = devicesData.filter(d => `${d.nom} ${d.codes?.nom || ''} ${d.device_id} ${d.codes?.code}`.toLowerCase().includes(filter.toLowerCase()));
     if(filtered.length === 0) return list.innerHTML = '<p style="text-align:center; color:var(--text-muted); padding:40px;">Aucun appareil trouvé.</p>';
     const now = Date.now();
+    const rows = [];
     filtered.forEach(d => {
       const codeExpired = isCodeExpired(d.codes);
       const devExpired = isDeviceExpired(d);
@@ -425,7 +426,7 @@ async function renderDevices() {
             ${quota > 0 ? `<div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${color ? 'background:' + color + ';' : ''}"></div></div>` : ''}
           </div>`;
       }).join('');
-      list.innerHTML += `
+      rows.push(`
         <div class="list-item">
           <div class="item-info" style="flex:1; min-width:0;">
             <p>${kvClientName(d)}</p>
@@ -438,8 +439,9 @@ async function renderDevices() {
             <button class="btn btn-sm" onclick="editDeviceExpiry('${d.id}', '${d.expires_at || ''}')">Expiration</button>
             <button class="btn btn-sm btn-danger" onclick="toggleBlock('${d.id}', ${d.bloque})">${d.bloque ? 'Débloquer' : 'Bloquer'}</button>
           </div>
-        </div>`;
+        </div>`);
     });
+    list.innerHTML = rows.join('');
   };
   if(state.realtimeSub) db.removeChannel(state.realtimeSub);
   state.realtimeSub = db.channel('devices_changes').on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'devices' }, payload => {
