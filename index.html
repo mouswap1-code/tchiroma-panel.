@@ -361,8 +361,10 @@ async function renderDevices() {
   let devicesData = [];
   let serverNames = {};
   const loadDevices = async () => {
+    // Par défaut on ne charge que les 50 appareils les plus récents (rapide).
+    // Pour retrouver un appareil plus ancien, utiliser la recherche (base entière).
     const [{ data }, { data: srv }] = await Promise.all([
-      db.from('devices').select('*, codes(code, nom, expires_at, configs, is_test)').order('last_seen', {ascending: false}),
+      db.from('devices').select('*, codes(code, nom, expires_at, configs, is_test)').order('last_seen', {ascending: false}).limit(50),
       db.from('servers').select('id, nom')
     ]);
     serverNames = Object.fromEntries((srv || []).map(x => [String(x.id), x.nom]));
