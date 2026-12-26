@@ -1320,6 +1320,7 @@ function kvStaffCard(a) {
     <div class="client-name">${isRes ? '🧑‍💼' : '👑'} ${kvEsc(a.nom || a.email || 'Compte')} ${a.is_me ? '<span class="badge badge-blue">Vous</span>' : ''} ${a.is_owner ? '<span class="badge badge-warning">Propriétaire</span>' : ''}</div>
     <div class="client-date">${kvEsc(a.email || '')}${a.phone ? ' · 📞 ' + kvEsc(a.phone) : ''}<br>${a.last_sign_in_at ? 'Dernière connexion : ' + kvDateTime(a.last_sign_in_at) : 'Jamais connecté'}</div>
     <div class="client-badges"><span class="badge badge-blue">${isRes ? 'Revendeur' : 'Admin'}</span>${a.parent_nom && !state.partner ? `<span class="badge badge-blue">🤝 chez ${kvEsc(a.parent_nom)}</span>` : ''}${state}</div>
+    ${!isRes && !a.is_owner ? `<div class="test-meter"><div class="row"><span>Stock de Go distribué</span><b>${pool ? fmtGo(used) + ' / ' + fmtGo(pool) : fmtGo(used) + ' · illimité'}</b></div>${pool ? `<div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${pct >= 90 ? 'background:#E5484D;' : ''}"></div></div>` : ''}</div>` : ''}
     ${isRes ? `
     <div class="test-meter"><div class="row"><span>Stock de Go distribué</span><b>${pool ? fmtGo(used) + ' / ' + fmtGo(pool) : fmtGo(used) + ' · illimité'}</b></div>${pool ? `<div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${pct >= 90 ? 'background:#E5484D;' : ''}"></div></div>` : ''}</div>
     <div class="client-badges">
@@ -1337,7 +1338,7 @@ function kvStaffCard(a) {
       <button class="btn btn-sm btn-primary" onclick="openStaffModal('${uid}')">Modifier</button>
       <button class="btn btn-sm btn-glass" onclick="staffPassword('${uid}')">Mot de passe</button>
       ${a.is_me ? '' : `<button class="btn btn-sm ${a.active ? 'btn-danger' : 'btn-primary'}" onclick="staffToggle('${uid}', ${!a.active})">${a.active ? 'Suspendre' : 'Réactiver'}</button>`}`}
-      ${isRes ? `<button class="btn btn-sm btn-glass" onclick="staffQuota('${uid}')">📦 Quota</button>` : ''}
+      ${!a.is_owner ? `<button class="btn btn-sm btn-glass" onclick="staffQuota('${uid}')">📦 Quota</button>` : ''}
       ${isRes && a.codes ? `<button class="btn btn-sm btn-glass" onclick="staffClients('${uid}')">Ses clients…</button>` : ''}
       ${a.is_me || a.is_owner ? '' : `<button class="btn btn-sm btn-danger" onclick="staffDelete('${uid}')">Supprimer</button>`}
     </div></div>`;
@@ -1402,6 +1403,10 @@ window.openStaffModal = (uid) => {
         <div class="chips"><span class="chip" onclick="kvSetPExp(30)">1 mois</span><span class="chip" onclick="kvSetPExp(90)">3 mois</span><span class="chip" onclick="kvSetPExp(180)">6 mois</span><span class="chip" onclick="kvSetPExp(365)">1 an</span></div></div>
       <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">Le partenaire a son propre espace : il ajoute SES serveurs, crée SES codes et SES revendeurs. Il ne voit ni tes clients, ni tes serveurs, ni tes réglages (paiement, Telegram, bot, forfait gratuit, mises à jour). À la fin de l'abonnement, son panel se bloque ; ses clients gardent leur accès.</p>
     </div>
+    <div id="st-adm" style="display:${role === 'admin' ? 'block' : 'none'};">
+      <div class="input-group"><label>Stock de Go à distribuer</label><input type="number" id="st-apool" min="0" step="0.5" value="${a?.data_pool_gb ?? ''}" placeholder="vide = illimité"></div>
+      <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">L'administrateur garde l'accès complet à ton espace, mais ne pourra pas distribuer plus que ce stock de Go. Laisse vide pour un accès sans limite.</p>
+    </div>
     <div id="st-res" style="display:${role === 'revendeur' ? 'block' : 'none'};">
       <div class="input-group"><label>Fin du compte revendeur</label><input type="date" id="st-exp" value="${a?.expires_at ? new Date(a.expires_at).toISOString().slice(0, 10) : ''}">
         <div class="chips">${chip('1 mois', 30)}${chip('3 mois', 90)}${chip('6 mois', 180)}${chip('1 an', 365)}<span class="chip" onclick="document.getElementById('st-exp').value=''">Sans fin</span></div></div>
@@ -1418,7 +1423,7 @@ window.openStaffModal = (uid) => {
     </div>
     <button type="submit" class="btn btn-primary" style="width:100%;">${a ? 'Enregistrer' : 'Créer le compte'}</button>
   </form></div></div>`;
-  $('#st-role').onchange = (e) => { $('#st-res').style.display = e.target.value === 'revendeur' ? 'block' : 'none'; $('#st-part').style.display = e.target.value === 'partenaire' ? 'block' : 'none'; };
+  $('#st-role').onchange = (e) => { $('#st-res').style.display = e.target.value === 'revendeur' ? 'block' : 'none'; $('#st-part').style.display = e.target.value === 'partenaire' ? 'block' : 'none'; $('#st-adm').style.display = e.target.value === 'admin' ? 'block' : 'none'; };
   $('#staff-form').onsubmit = async (e) => {
     e.preventDefault();
     const btn = e.target.querySelector('button[type=submit]');
@@ -1439,7 +1444,7 @@ window.openStaffModal = (uid) => {
       if (!$('#st-pexp').value) return showToast('Indiquez la fin de l\'abonnement', 'err');
       Object.assign(p, { expires_at: new Date($('#st-pexp').value + 'T23:59:00').toISOString(), data_pool_gb: '', max_codes: '', max_days: '', can_test: true, allowed_servers: null });
     } else {
-      Object.assign(p, { expires_at: '', data_pool_gb: '', max_codes: '', max_days: '', can_test: true, allowed_servers: null });
+      Object.assign(p, { expires_at: '', data_pool_gb: $('#st-apool').value === '' ? '' : String(Math.max(0, +$('#st-apool').value)), max_codes: '', max_days: '', can_test: true, allowed_servers: null });
     }
     if (a?.is_me) delete p.role;
     btn.disabled = true; btn.textContent = 'Enregistrement...';
