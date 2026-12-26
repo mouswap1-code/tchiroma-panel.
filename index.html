@@ -383,7 +383,7 @@ async function renderDevices() {
   let serverNames = {};
   const loadDevices = async () => {
     const [{ data }, { data: srv }] = await Promise.all([
-      db.from('devices').select('id, device_id, nom, bloque, last_seen, expires_at, data_used_gb, server_usage, codes(code, nom, expires_at, configs, is_test)').order('last_seen', {ascending: false}).limit(500),
+      db.from('devices').select('id, device_id, nom, bloque, last_seen, expires_at, data_used_gb, server_usage, codes(code, nom, expires_at, configs, is_test)').order('last_seen', {ascending: false}).limit(50),
       db.from('servers').select('id, nom')
     ]);
     serverNames = Object.fromEntries((srv || []).map(x => [String(x.id), x.nom]));
@@ -448,7 +448,29 @@ async function renderDevices() {
     const updated = payload.new; const idx = devicesData.findIndex(d => d.id === updated.id);
     if(idx !== -1) { devicesData[idx] = { ...devicesData[idx], ...updated }; drawList($('#search-device').value); }
   }).subscribe();
-  $('#search-device').oninput = (e) => drawList(e.target.value);
+  // Recherche côté base : retrouve n'importe quel appareil (par nom client, appareil, ID ou code),
+  // même en dehors des 50 récents affichés par défaut.
+  let devSearchT;
+  const searchDevices = async (term) => {
+    term = (term || '').trim();
+    if (!term) return loadDevices();
+    const e = term.replace(/[%,()*]/g, ' ');
+    if (!Object.keys(serverNames).length) {
+      const { data: srv } = await db.from('servers').select('id, nom');
+      serverNames = Object.fromEntries((srv || []).map(x => [String(x.id), x.nom]));
+    }
+    const { data: codes } = await db.from('codes').select('id').or(`code.ilike.%${e}%,nom.ilike.%${e}%`).limit(300);
+    const codeIds = (codes || []).map(c => c.id);
+    const sel = 'id, device_id, nom, bloque, last_seen, expires_at, data_used_gb, server_usage, codes(code, nom, expires_at, configs, is_test)';
+    const queries = [ db.from('devices').select(sel).or(`nom.ilike.%${e}%,device_id.ilike.%${e}%`).order('last_seen', {ascending: false}).limit(300) ];
+    if (codeIds.length) queries.push(db.from('devices').select(sel).in('code_id', codeIds).order('last_seen', {ascending: false}).limit(300));
+    const results = await Promise.all(queries);
+    const map = new Map();
+    results.forEach(r => (r.data || []).forEach(d => map.set(d.id, d)));
+    devicesData = [...map.values()];
+    drawList(term);
+  };
+  $('#search-device').oninput = (e) => { clearTimeout(devSearchT); const v = e.target.value; devSearchT = setTimeout(() => searchDevices(v), 300); };
   loadDevices();
 }
 window.editDeviceExpiry = (id, current) => {
@@ -589,7 +611,23 @@ async function renderClients() {
         </div>`;
       }).join('');
     };
-    $('#search-client').oninput = (e) => drawList(e.target.value);
+    // Recherche côté base : on interroge Supabase (et pas seulement les 100 déjà chargés),
+    // pour retrouver aussi un ancien client.
+    let searchT;
+    const runSearch = async (term) => {
+      term = (term || '').trim();
+      let req;
+      if (!term) {
+        req = db.from('codes').select('*').order('created_at', {ascending: false}).limit(100);
+      } else {
+        const e = term.replace(/[%,()*]/g, ' ');
+        req = db.from('codes').select('*').or(`code.ilike.%${e}%,nom.ilike.%${e}%,device_activated_id.ilike.%${e}%`).order('created_at', {ascending: false}).limit(200);
+      }
+      if (state.role === 'revendeur') req = req.eq('created_by', state.user.id);
+      const { data } = await req; codesData = data || []; window.__kvCodes = codesData;
+      drawList(term);
+    };
+    $('#search-client').oninput = (e) => { clearTimeout(searchT); const v = e.target.value; searchT = setTimeout(() => runSearch(v), 300); };
     $('#filter-type').onchange = () => drawList($('#search-client').value); drawList();
   };
   window.deleteCode = async (id) => { if(!confirm("Supprimer ce client ?")) return; const { error } = await db.from('codes').delete().eq('id', id); if (error) return showToast(error.message, 'err'); showToast('Client supprimé'); renderClients(); };
@@ -2044,7 +2082,7 @@ const kvVer = document.getElementById('panel-ver');
 if (kvVer) {
   const miss = [1, 2, 3, 4, 5].filter(n => !window.__kvParts.includes(n));
   if (miss.length) { kvVer.textContent = '⚠️ Fichier(s) manquant(s) ou mal collé(s) : ' + miss.map(n => 'kamer' + n + '.js').join(', '); }
-  else { kvVer.style.color = 'var(--text-muted)'; kvVer.textContent = 'Panel KAMER VPN · version du 11/12 ✓'; }
+  else { kvVer.style.color = 'var(--text-muted)'; kvVer.textContent = 'Panel KAMER VPN · version du 26/12 ✓'; }
 }
 init();
 </script>
