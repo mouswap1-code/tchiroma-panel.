@@ -219,7 +219,7 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
     <div class="input-group"><label>Mot de passe</label><input type="password" id="login-password" required placeholder="••••••••"></div>
     <button type="submit" class="btn btn-primary" id="login-btn">Se connecter</button>
     <p id="login-error" style="color:var(--danger); font-size:13px; margin-top:12px; text-align:center;"></p>
-    <p id="panel-ver" style="color:var(--danger); font-size:11px; margin-top:14px; text-align:center;">⚠️ Panel incomplet : le fichier index.html a été collé/chargé en entier ? (recharge le fichier complet)</p>
+    <p id="panel-ver" style="color:var(--danger); font-size:11px; margin-top:14px; text-align:center;">⚠️ Panel incomplet : le fichier index.html n'a pas été chargé en entier (recharge le fichier complet).</p>
   </form>
 </div>
 
@@ -258,6 +258,7 @@ if (!window.supabase) {
   if (kvV) { kvV.style.color = 'var(--danger)'; kvV.textContent = '⚠️ Chargement impossible : vérifiez votre connexion internet puis rechargez la page.'; }
   throw new Error('supabase non chargé');
 }
+
 
 const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
 // Admin : les pages n'affichent que TON espace (les serveurs, codes et appareils des partenaires restent chez eux).
@@ -573,9 +574,12 @@ async function renderClients() {
     <div class="card"><div class="card-header"><h3>Liste des clients & codes</h3></div><div id="codes-list"><p style="color:var(--text-muted);">Chargement...</p></div></div>`;
   let codesData = [];
   const load = async () => {
+   try {
     let req = db.from('codes').select('*').order('created_at', {ascending: false}).limit(100);
     if (state.role === 'revendeur') req = req.eq('created_by', state.user.id);
-    const { data } = await req; codesData = data || [];
+    const { data, error: __cErr } = await req;
+    if (__cErr) { const __l = $('#codes-list'); if (__l) __l.innerHTML = '<p style="color:var(--danger);">Erreur de chargement des clients : ' + kvEsc(__cErr.message) + '</p>'; return; }
+    codesData = data || [];
     const { data: servers } = await db.from('servers').select('id, nom, data');
     if (state.role === 'revendeur') db.rpc('panel_me').then(r => { if (r.data) state.me = r.data; });
     let testCounts = {};
@@ -587,7 +591,7 @@ async function renderClients() {
       const kind = ($('#filter-type') || {}).value || 'all';
       const filtered = codesData.filter(c => (kind === 'all' || (kind === 'test') === !!c.is_test) && `${c.code} ${c.nom || ''} ${c.device_activated_id || ''}`.toLowerCase().includes(filter.toLowerCase()));
       if (filtered.length === 0) return list.innerHTML = '<p style="color:var(--text-muted);">Aucun client ne correspond à votre recherche.</p>';
-      list.innerHTML = filtered.map(c => {
+      list.innerHTML = filtered.map(c => { try {
         const configs = c.configs || [];
         if (c.is_test) return kvTestCard(c, servers || [], testCounts[c.id] || 0);
         const configBadges = configs.map(cfg => { const srv = servers?.find(s => s.id === cfg.server_id); return `<span class="badge badge-blue">${srv?.nom || 'Serveur'} (${cfg.jours}j - ${cfg.quota_go ? cfg.quota_go+'Go' : '∞'})</span>`; }).join('');
@@ -612,7 +616,7 @@ async function renderClients() {
             <button class="btn btn-sm btn-danger" onclick="deleteCode('${c.id}')">Supprimer</button>
           </div>
         </div>`;
-      }).join('');
+      } catch (__e) { return '<div class="client-card"><div class="client-name">' + kvEsc((c && c.code) || 'Client') + '</div><div style="color:var(--danger);font-size:12px;">Affichage impossible pour ce client</div></div>'; } }).join('');
     };
     // Recherche côté base : on interroge Supabase (et pas seulement les 100 déjà chargés),
     // pour retrouver aussi un ancien client.
@@ -632,10 +636,12 @@ async function renderClients() {
     };
     $('#search-client').oninput = (e) => { clearTimeout(searchT); const v = e.target.value; searchT = setTimeout(() => runSearch(v), 300); };
     $('#filter-type').onchange = () => drawList($('#search-client').value); drawList();
+   } catch (__e) { const __l = $('#codes-list'); if (__l) __l.innerHTML = '<p style="color:var(--danger);">Erreur : ' + kvEsc(__e.message) + '. Rechargez la page.</p>'; }
   };
   window.deleteCode = async (id) => { if(!confirm("Supprimer ce client ?")) return; const { error } = await db.from('codes').delete().eq('id', id); if (error) return showToast(error.message, 'err'); showToast('Client supprimé'); renderClients(); };
   window.toggleClientStatus = async (id, currentStatus) => { const { error } = await db.from('codes').update({ actif: !currentStatus }).eq('id', id); if (error) return showToast(error.message, 'err'); showToast('Statut mis à jour'); renderClients(); };
   load();
+  setTimeout(() => { const __l = $('#codes-list'); if (__l && /Chargement/.test(__l.textContent || '')) __l.innerHTML = '<p style="color:var(--danger);">Chargement trop long. Vérifiez votre connexion et rechargez la page.</p>'; }, 12000);
 }
 
 // ===================== CODES TEST (essai gratuit partagé) =====================
