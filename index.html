@@ -219,7 +219,7 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
     <div class="input-group"><label>Mot de passe</label><input type="password" id="login-password" required placeholder="••••••••"></div>
     <button type="submit" class="btn btn-primary" id="login-btn">Se connecter</button>
     <p id="login-error" style="color:var(--danger); font-size:13px; margin-top:12px; text-align:center;"></p>
-    <p id="panel-ver" style="color:var(--danger); font-size:11px; margin-top:14px; text-align:center;">⚠️ Panel incomplet : un fichier a été mal collé (index.html ou kamer1.js à kamer5.js).</p>
+    <p id="panel-ver" style="color:var(--danger); font-size:11px; margin-top:14px; text-align:center;">⚠️ Panel incomplet : le fichier index.html a été collé/chargé en entier ? (recharge le fichier complet)</p>
   </form>
 </div>
 
@@ -252,8 +252,7 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-// KAMER VPN panel — partie 1/4 (ne pas modifier l'ordre)
-window.__kvParts = (window.__kvParts || []).concat(1);
+
 const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
 // Admin : les pages n'affichent que TON espace (les serveurs, codes et appareils des partenaires restent chez eux).
 // Un partenaire, lui, ne reçoit de toute façon que les siens (règles Supabase).
@@ -558,8 +557,6 @@ window.openEditServerModal = async (id) => {
   };
 };
 
-// KAMER VPN panel — partie 2/4 (ne pas modifier l'ordre)
-window.__kvParts = (window.__kvParts || []).concat(2);
 window.deleteServer = async (id) => { if (!confirm('Supprimer ce serveur ?')) return; await db.from('servers').delete().eq('id', id); showToast('Serveur supprimé'); renderConfigs(); };
 
 // --- CLIENTS ---
@@ -793,8 +790,6 @@ window.toggleTester = async (rowId, blocked, codeId) => {
 
 // ===================== FORFAIT GRATUIT QUOTIDIEN =====================
 
-// KAMER VPN panel — partie 3/4 (ne pas modifier l'ordre)
-window.__kvParts = (window.__kvParts || []).concat(3);
 async function renderFree() {
   $('#page-content').innerHTML = `
     <div class="page-header"><div><h1>Forfait gratuit</h1><p>Chaque téléphone reçoit un forfait gratuit renouvelé chaque jour, sans code</p></div><button class="btn btn-glass" onclick="renderFree()">Actualiser</button></div>
@@ -901,7 +896,8 @@ window.freeRefill = async (key) => {
 };
 
 window.openCreateClientModal = async () => {
-  const { data: servers } = await db.from('servers').select('id, nom, type, data');
+  const { data: servers, error: __srvErr } = await db.from('servers').select('id, nom, type, data');
+  if (__srvErr || !servers) return showToast('Impossible de charger les serveurs' + (__srvErr ? ' : ' + __srvErr.message : ' (droits insuffisants ?)'), 'err');
   let serversHtml = '';
   servers.forEach(s => { serversHtml += `<div class="server-config-item"><label class="srv-check"><input type="checkbox" class="new-srv-checkbox" value="${s.id}" onchange="this.closest('.server-config-item').querySelector('.config-inputs').style.display = this.checked ? 'flex' : 'none'"><span>${s.data?.Flag || ''} ${s.nom}</span></label><div class="config-inputs" style="display:none;"><input type="number" class="new-srv-jours" placeholder="Jours" value="30"><input type="number" class="new-srv-quota" placeholder="Go"></div></div>`; });
   document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="create-modal"><div class="modal-content"><div class="modal-header"><h3>Créer un client</h3><button class="modal-close" onclick="document.getElementById('create-modal').remove()">✕</button></div><form id="create-form"><div class="input-group"><label>Nom</label><input id="new-nom" placeholder="Ex: Lamin" required></div>${state.role === 'revendeur' && state.me ? `<p style="color:var(--text-muted); font-size:12px; margin-bottom:12px;">${state.me.data_pool_gb ? `Stock restant : <b style="color:var(--gold-text)">${fmtGo(Math.max(0, state.me.data_pool_gb - (+state.me.pool_used_gb || 0)))}</b> · indiquez les Go de chaque serveur. ` : ''}${state.me.max_days ? `Durée max : ${state.me.max_days} jours.` : ''}</p>` : ''}<div class="input-group"><label>Configurations</label><div>${serversHtml}</div></div><button type="submit" class="btn btn-primary" style="width:100%;">Créer</button></form></div></div>`;
@@ -920,7 +916,8 @@ window.openCreateClientModal = async () => {
 
 window.openEditClient = async (codeId) => {
   const { data: code } = await db.from('codes').select('*').eq('id', codeId).single();
-  const { data: servers } = await db.from('servers').select('id, nom, type, data');
+  const { data: servers, error: __srvErr } = await db.from('servers').select('id, nom, type, data');
+  if (__srvErr || !servers) return showToast('Impossible de charger les serveurs' + (__srvErr ? ' : ' + __srvErr.message : ' (droits insuffisants ?)'), 'err');
   const currentConfigs = code.configs || [];
   let serversHtml = '';
   servers.forEach(s => { const existing = currentConfigs.find(cfg => cfg.server_id === s.id); const isChecked = !!existing; const jours = existing ? existing.jours : 30; const quota = existing ? existing.quota_go : ''; serversHtml += `<div class="server-config-item"><label class="srv-check"><input type="checkbox" class="edit-srv-checkbox" value="${s.id}" ${isChecked ? 'checked' : ''} onchange="this.closest('.server-config-item').querySelector('.config-inputs').style.display = this.checked ? 'flex' : 'none'"><span>${s.data?.Flag || ''} ${s.nom}</span></label><div class="config-inputs" style="display:${isChecked ? 'flex' : 'none'};"><input type="number" class="edit-srv-jours" placeholder="Jours" value="${jours}"><input type="number" class="edit-srv-quota" placeholder="Go" value="${quota || ''}"></div></div>`; });
@@ -1045,192 +1042,6 @@ async function kvShortKey(id) {
   return 'KMR3.' + kvB64url(z);
 }
 
-// KAMER VPN panel — partie 5/5 : quota revendeur, mise à jour, notifications
-window.__kvParts = (window.__kvParts || []).concat(5);
-
-// ===================== QUOTA D'UN REVENDEUR =====================
-window.staffQuota = async (uid) => {
-  const a = (window.__kvStaff || []).find(x => x.user_id === uid) || {};
-  const pool = a.data_pool_gb == null ? null : +a.data_pool_gb;
-  const used = +a.pool_used_gb || 0;
-  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="quota-modal"><div class="modal-content"><div class="modal-header"><h3>Quota · ${kvEsc(a.nom || a.email || '')}</h3><button class="modal-close" onclick="document.getElementById('quota-modal').remove()">✕</button></div>
-    <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:18px;">
-      <div class="kpi-card" style="padding:14px;"><div class="kpi-value" style="font-size:20px;">${pool == null ? '∞' : fmtGo(pool)}</div><div class="kpi-label">Stock total</div></div>
-      <div class="kpi-card" style="padding:14px;"><div class="kpi-value" style="font-size:20px;">${fmtGo(used)}</div><div class="kpi-label">Distribué</div></div>
-      <div class="kpi-card" style="padding:14px;"><div class="kpi-value" style="font-size:20px; color:${pool != null && pool - used <= 0 ? 'var(--danger)' : 'var(--success)'};">${pool == null ? '∞' : fmtGo(Math.max(0, pool - used))}</div><div class="kpi-label">Restant</div></div>
-    </div>
-    <div class="input-group"><label>Action</label><select id="q-mode">
-      <option value="add">➕ Ajouter des Go</option>
-      <option value="remove">➖ Retirer des Go</option>
-      <option value="set">✏️ Fixer le stock total</option>
-      <option value="unlimited">∞ Stock illimité</option>
-    </select></div>
-    <div class="input-group" id="q-amount-box"><label id="q-label">Nombre de Go à ajouter</label><input type="number" id="q-gb" min="0" step="0.5" placeholder="Ex : 50">
-      <div class="chips">${[10, 20, 50, 100, 200, 500].map(v => `<span class="chip" onclick="document.getElementById('q-gb').value=${v}; kvQuotaPreview()">${v} Go</span>`).join('')}</div></div>
-    <p id="q-preview" style="color:var(--text-muted); font-size:13px; margin:-4px 0 14px;"></p>
-    <button class="btn btn-primary" style="width:100%;" id="q-go">Valider</button>
-    <div style="margin-top:20px;"><b style="font-size:13px;">Historique</b><div id="q-log" style="margin-top:8px;"><p style="color:var(--text-muted); font-size:12px;">Chargement...</p></div></div>
-  </div></div>`;
-  const labels = { add: 'Nombre de Go à ajouter', remove: 'Nombre de Go à retirer', set: 'Nouveau stock total (Go)' };
-  window.kvQuotaPreview = () => {
-    const mode = $('#q-mode').value, g = +$('#q-gb').value;
-    $('#q-amount-box').style.display = mode === 'unlimited' ? 'none' : 'block';
-    if (mode !== 'unlimited') $('#q-label').textContent = labels[mode];
-    if (mode === 'set' && $('#q-gb').value === '' && pool != null) $('#q-gb').value = pool;
-    const base = pool == null ? used : pool;
-    let after = mode === 'add' ? base + (g || 0) : mode === 'remove' ? Math.max(0, base - (g || 0)) : mode === 'set' ? (g || 0) : null;
-    $('#q-preview').innerHTML = after == null ? 'Le revendeur pourra distribuer sans limite.'
-      : `Nouveau stock : <b style="color:var(--gold-text)">${fmtGo(after)}</b> · restant après : <b style="color:${after - used < 0 ? 'var(--danger)' : 'var(--success)'}">${fmtGo(after - used)}</b>${after < used ? ' (déjà distribué plus que ça : il ne pourra plus créer de codes)' : ''}`;
-  };
-  $('#q-mode').onchange = () => { $('#q-gb').value = ''; kvQuotaPreview(); };
-  $('#q-gb').oninput = kvQuotaPreview; kvQuotaPreview();
-  $('#q-go').onclick = async () => {
-    const mode = $('#q-mode').value, g = $('#q-gb').value;
-    if (mode !== 'unlimited' && (g === '' || +g < 0)) return showToast('Indiquez un nombre de Go', 'err');
-    const { error } = await db.rpc('panel_staff_pool', { p_user_id: uid, p_mode: mode, p_gb: mode === 'unlimited' ? null : +g });
-    if (error) return showToast(/function/i.test(error.message) ? 'Exécutez supabase_11a_quota_revendeur.sql' : error.message, 'err');
-    document.getElementById('quota-modal').remove(); showToast('Quota mis à jour'); renderAdmin();
-  };
-  const { data: log } = await db.rpc('panel_pool_log', { p_user_id: uid });
-  const box = document.getElementById('q-log'); if (!box) return;
-  const names = { add: '➕ Ajout', remove: '➖ Retrait', set: '✏️ Fixé', unlimited: '∞ Illimité' };
-  box.innerHTML = (log && log.length) ? log.map(l => `<div style="display:flex; justify-content:space-between; gap:10px; font-size:12px; padding:8px 0; border-bottom:1px solid var(--glass-border);"><span>${names[l.action] || l.action}${l.amount_gb != null && l.action !== 'set' ? ' ' + fmtGo(l.amount_gb) : ''}</span><span style="color:var(--text-muted);">${l.before_gb == null ? '∞' : fmtGo(l.before_gb)} → <b style="color:var(--gold-text)">${l.after_gb == null ? '∞' : fmtGo(l.after_gb)}</b> · ${kvDateTime(l.created_at)}</span></div>`).join('')
-    : '<p style="color:var(--text-muted); font-size:12px;">Aucun changement pour le moment.</p>';
-};
-
-// ===================== APPLICATION : MISE À JOUR + NOTIFICATIONS =====================
-async function renderAppPage() {
-  $('#page-content').innerHTML = `
-    <div class="page-header"><div><h1>Application</h1><p>Mise à jour obligatoire et notifications envoyées aux utilisateurs</p></div><button class="btn btn-glass" onclick="renderAppPage()">Actualiser</button></div>
-    <div id="app-body"><p style="color:var(--text-muted);">Chargement...</p></div>`;
-  // Note : db.rpc() n'est pas une vraie Promise (pas de .catch) ; on l'enveloppe.
-  const safeRpc = (name, args) => Promise.resolve(db.rpc(name, args)).then(r => r, e => ({ error: e }));
-  const [r1, r2, secR] = await Promise.all([safeRpc('panel_app_get'), safeRpc('panel_msg_list'), safeRpc('panel_security_stats')]);
-  const { data, error } = r1 || {};
-  const { data: msgs, error: mErr } = r2 || {};
-  const box = $('#app-body'); if (!box) return;
-  if (error || mErr) return box.innerHTML = `<div class="card"><p style="color:var(--danger);">${kvEsc((error || mErr).message || String(error || mErr))}</p><p style="color:var(--text-muted); margin-top:8px;">Exécutez supabase_11b et 11c dans Supabase.</p></div>`;
-  const sec = (secR && !secR.error && secR.data) ? secR.data : null;
-  const st = data.settings || {}, versions = data.versions || [];
-  const newest = versions.reduce((m, v) => Math.max(m, +v.version_code || 0), 0);
-  const totalPhones = versions.reduce((s, v) => s + (+v.phones || 0), 0);
-  const blockedPhones = versions.filter(v => (+v.version_code || 0) < (+st.min_version || 0)).reduce((s, v) => s + (+v.phones || 0), 0);
-  const kinds = { info: '📢 Info', update: '⬆️ Mise à jour', promo: '🏷️ Promo', alert: '⚠️ Alerte' };
-  const auds = { all: 'Tout le monde', code: 'Clients avec code', free: 'Utilisateurs gratuits' };
-  box.innerHTML = `
-    <div class="card" style="margin-bottom:24px;">
-      <div class="card-header"><h3>Versions installées</h3>${st.min_version ? `<span class="badge ${blockedPhones ? 'badge-warning' : 'badge-success'}">${blockedPhones} bloqué(s)</span>` : ''}</div>
-      ${versions.length ? versions.map(v => {
-        const vc = +v.version_code || 0, pct = totalPhones ? Math.round((+v.phones) * 100 / totalPhones) : 0;
-        const tag = vc < (+st.min_version || 0) ? '<span class="badge badge-danger">Bloquée</span>' : (vc === newest ? '<span class="badge badge-success">La plus récente</span>' : '');
-        return `<div style="margin-bottom:12px;"><div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;"><span><b style="color:var(--gold-text)">Version ${vc || '?'}</b> ${v.version_name ? '(' + kvEsc(v.version_name) + ')' : ''} ${tag}</span><span style="color:var(--text-muted);">${v.phones} tél. · ${v.active_7d} actifs 7 j</span></div><div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${vc < (+st.min_version || 0) ? 'background:#E5484D;' : ''}"></div></div></div>`;
-      }).join('') : '<p style="color:var(--text-muted);">Aucune donnée pour le moment : elles apparaissent quand les téléphones ouvrent la nouvelle application.</p>'}
-      <p style="color:var(--text-muted); font-size:12px; margin-top:6px;">Le numéro de version est le numéro du build GitHub (Actions → #numéro). Le nom de l'APK le contient aussi : KAMER-VPN-v<b>57</b>-arm64.</p>
-    </div>
-
-    <div class="card" style="margin-bottom:24px;">
-      <div class="card-header"><h3>🛡️ Sécurité anti-triche</h3>${sec ? `<span class="badge ${sec.level >= 2 ? 'badge-danger' : (sec.level == 1 ? 'badge-success' : 'badge-warning')}">${['Désactivée', 'Normale', 'Stricte'][sec.level] || '—'}</span>` : ''}</div>
-      ${sec ? `
-      <form id="sec-form">
-        <div class="input-group"><label>Niveau de protection</label><select id="sec-level">
-          <option value="0" ${sec.level == 0 ? 'selected' : ''}>Désactivée — aucune vérification</option>
-          <option value="1" ${sec.level == 1 ? 'selected' : ''}>Normale — bloque les outils d'attaque (recommandé)</option>
-          <option value="2" ${sec.level == 2 ? 'selected' : ''}>Stricte — bloque aussi les téléphones rootés</option>
-        </select></div>
-        <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">« Normale » refuse la connexion si GameGuardian, Frida, un débogueur ou une capture de trafic est actif. « Stricte » bloque en plus tous les téléphones rootés (⚠️ cela peut exclure des clients honnêtes qui ont rooté leur téléphone).</p>
-        <div class="kpi-grid" style="grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:14px;">
-          <div class="kpi-card" style="padding:14px;"><div class="kpi-value" style="font-size:22px; color:${sec.rooted ? 'var(--warning)' : 'var(--success)'};">${sec.rooted}</div><div class="kpi-label">Téléphones rootés</div></div>
-          <div class="kpi-card" style="padding:14px;"><div class="kpi-value" style="font-size:22px;">${(sec.signatures || []).length}</div><div class="kpi-label">Signatures d'APK vues</div></div>
-        </div>
-        ${(sec.signatures || []).length > 1 ? `<p style="color:var(--warning); font-size:12px; margin:-4px 0 12px;">⚠️ Plusieurs signatures détectées : il existe peut-être une version clonée de votre application en circulation.</p>` : ''}
-        ${(sec.blocked_recent || []).length ? `<div style="margin-bottom:12px;"><b style="font-size:13px;">Tentatives bloquées récemment (${sec.blocked_recent.length})</b>${sec.blocked_recent.slice(0, 10).map(b => `<div style="display:flex; justify-content:space-between; font-size:12px; padding:6px 0; border-bottom:1px solid var(--glass-border);"><span>${kvEsc(b.device_id || '')}</span><span style="color:var(--warning);">${kvEsc(b.sec_tag || '')} · ${kvDateTime(b.last_seen)}</span></div>`).join('')}</div>` : ''}
-        <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer le niveau</button>
-      </form>` : '<p style="color:var(--text-muted);">Exécutez supabase_13_securite.sql pour activer cette section.</p>'}
-    </div>
-
-    <div class="card" style="margin-bottom:24px;">
-      <div class="card-header"><h3>Mise à jour</h3></div>
-      <form id="upd-form">
-        <div class="opt-row">
-          <div class="input-group"><label>Version minimale (en dessous = bloquée)</label><input type="number" id="u-min" min="0" step="1" value="${st.min_version || 0}">
-            ${newest ? `<div class="chips"><span class="chip" onclick="document.getElementById('u-min').value=${newest}">Bloquer tout sauf v${newest}</span><span class="chip" onclick="document.getElementById('u-min').value=0">Ne rien bloquer</span></div>` : ''}</div>
-          <div class="input-group"><label>Dernière version (proposée)</label><input type="number" id="u-latest" min="0" step="1" value="${st.latest_version || newest || 0}"></div>
-        </div>
-        <div class="opt-row">
-          <div class="input-group"><label>Nom de la version</label><input id="u-name" value="${kvEsc(st.latest_name || '')}" placeholder="Ex : 1.2.0"></div>
-          <div class="input-group"><label>Lien de téléchargement</label><input id="u-url" value="${kvEsc(st.update_url || '')}" placeholder="https://t.me/moustvpn ou lien de l'APK"></div>
-        </div>
-        <div class="input-group"><label>Message affiché</label><textarea id="u-msg" style="height:80px;" placeholder="Ex : Nouvelle version plus rapide, téléchargez-la sur notre Telegram.">${kvEsc(st.update_message || '')}</textarea></div>
-        <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">Les téléphones dont la version est <b>inférieure à la version minimale</b> sont bloqués : le VPN se coupe et l'application affiche « Mise à jour obligatoire » avec le bouton de téléchargement, même sans internet ensuite. Ceux qui ont une version inférieure à la « dernière version » voient seulement une proposition de mise à jour.</p>
-        <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer</button>
-      </form>
-    </div>
-
-    <div class="card" style="margin-bottom:24px;">
-      <div class="card-header"><h3>Envoyer une notification</h3></div>
-      <form id="msg-form">
-        <div class="opt-row">
-          <div class="input-group"><label>Type</label><select id="m-kind">${Object.entries(kinds).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
-          <div class="input-group"><label>Envoyer à</label><select id="m-aud">${Object.entries(auds).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
-        </div>
-        <div class="input-group"><label>Titre</label><input id="m-title" maxlength="80" required placeholder="Ex : Nouvelle mise à jour disponible"></div>
-        <div class="input-group"><label>Message</label><textarea id="m-body" maxlength="1000" required style="height:100px;" placeholder="Votre message..."></textarea></div>
-        <div class="opt-row">
-          <div class="input-group"><label>Bouton : texte (facultatif)</label><input id="m-btn" maxlength="30" placeholder="Ex : Télécharger"></div>
-          <div class="input-group"><label>Bouton : lien</label><input id="m-url" placeholder="https://..."></div>
-        </div>
-        <div class="input-group"><label>Visible jusqu'au (facultatif)</label><input type="date" id="m-exp"></div>
-        <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">Le message s'affiche à l'ouverture de l'application (et en notification Android) puis reste dans la cloche 🔔. Les téléphones le reçoivent dès qu'ils ouvrent ou utilisent l'application (au plus tard 15 min).</p>
-        <button type="submit" class="btn btn-primary" style="width:100%;">Envoyer</button>
-      </form>
-    </div>
-
-    <div class="card">
-      <div class="card-header"><h3>Notifications envoyées (${(msgs || []).length})</h3></div>
-      ${(msgs || []).length ? msgs.map(m => {
-        const exp = m.expires_at && new Date(m.expires_at) < new Date();
-        return `<div class="tester"><div class="top"><div style="flex:1; min-width:0;"><b>${(kinds[m.kind] || '📢').split(' ')[0]} ${kvEsc(m.title)}</b><br><small>${kvEsc(m.body).slice(0, 220)}</small><br><small>${auds[m.audience] || m.audience} · ${kvDateTime(m.created_at)} · 👁️ vu par ${m.seen_count}${m.expires_at ? ' · ' + (exp ? 'expiré' : 'jusqu\'au ' + fmtDate(m.expires_at)) : ''}</small></div>
-          <button class="btn btn-sm btn-danger" style="margin-left:10px;" onclick="kvMsgDelete(${m.id})">Supprimer</button></div></div>`;
-      }).join('') : '<p style="color:var(--text-muted);">Aucune notification envoyée.</p>'}
-    </div>`;
-
-  const secForm = $('#sec-form');
-  if (secForm) secForm.onsubmit = async (e) => {
-    e.preventDefault();
-    const lvl = +$('#sec-level').value;
-    if (lvl === 2 && !confirm('Mode strict : tous les téléphones rootés seront bloqués, y compris des clients honnêtes. Continuer ?')) return;
-    const { error } = await db.rpc('panel_security_save', { p_level: lvl });
-    if (error) return showToast(error.message, 'err');
-    showToast('Niveau de sécurité enregistré'); renderAppPage();
-  };
-
-  $('#upd-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const min = Math.max(0, Math.round(+$('#u-min').value || 0));
-    if (min > newest && newest > 0 && !confirm(`La version minimale (${min}) est plus grande que la plus récente vue (${newest}) : TOUT le monde sera bloqué. Continuer ?`)) return;
-    const { error } = await db.rpc('panel_app_save', { p: { min_version: min, latest_version: Math.max(0, Math.round(+$('#u-latest').value || 0)), latest_name: $('#u-name').value, update_url: $('#u-url').value, update_message: $('#u-msg').value } });
-    if (error) return showToast(error.message, 'err');
-    showToast('Réglages de mise à jour enregistrés'); renderAppPage();
-  };
-  $('#msg-form').onsubmit = async (e) => {
-    e.preventDefault();
-    const url = $('#m-url').value.trim();
-    if (url && !/^https?:\/\//i.test(url)) return showToast('Le lien doit commencer par https://', 'err');
-    const { error } = await db.rpc('panel_msg_send', { p: { kind: $('#m-kind').value, audience: $('#m-aud').value, title: $('#m-title').value, body: $('#m-body').value, url, url_label: $('#m-btn').value, expires_at: $('#m-exp').value ? new Date($('#m-exp').value + 'T23:59:00').toISOString() : '' } });
-    if (error) return showToast(error.message, 'err');
-    showToast('Notification envoyée ✅'); renderAppPage();
-  };
-}
-window.renderAppPage = renderAppPage;
-window.kvMsgDelete = async (id) => {
-  if (!confirm('Supprimer cette notification ? Elle disparaîtra des téléphones.')) return;
-  const { error } = await db.rpc('panel_msg_delete', { p_id: id });
-  if (error) return showToast(error.message, 'err');
-  showToast('Notification supprimée'); renderAppPage();
-};
-
-// KAMER VPN panel — partie 4/4 (ne pas modifier l'ordre)
-window.__kvParts = (window.__kvParts || []).concat(4);
 window.offlineKey = async (id, code) => {
   showToast('Génération de la clé...');
   let key = null;
@@ -2082,12 +1893,191 @@ async function kvInit() {
   navigate(/^#pay/.test(location.hash) && routes.pay && !state.partner ? 'pay' : 'dashboard');
 }
 $('#login-form').onsubmit = async (e) => { e.preventDefault(); const btn = $('#login-btn'); btn.disabled = true; btn.textContent = 'Connexion...'; let error; try { ({ error } = await db.auth.signInWithPassword({ email: $('#login-email').value.trim(), password: $('#login-password').value })); } catch (ex) { error = ex; } btn.disabled = false; btn.textContent = 'Se connecter'; if (error) $('#login-error').textContent = /invalid login/i.test(error.message || '') ? 'E-mail ou mot de passe incorrect.' : (error.message || String(error)); else { $('#login-error').textContent = ''; init(); } };
-const kvVer = document.getElementById('panel-ver');
-if (kvVer) {
-  const miss = [1, 2, 3, 4, 5].filter(n => !window.__kvParts.includes(n));
-  if (miss.length) { kvVer.textContent = '⚠️ Fichier(s) manquant(s) ou mal collé(s) : ' + miss.map(n => 'kamer' + n + '.js').join(', '); }
-  else { kvVer.style.color = 'var(--text-muted)'; kvVer.textContent = 'Panel KAMER VPN · version du 26/12 ✓'; }
+
+// ===================== QUOTA D'UN REVENDEUR =====================
+window.staffQuota = async (uid) => {
+  const a = (window.__kvStaff || []).find(x => x.user_id === uid) || {};
+  const pool = a.data_pool_gb == null ? null : +a.data_pool_gb;
+  const used = +a.pool_used_gb || 0;
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="quota-modal"><div class="modal-content"><div class="modal-header"><h3>Quota · ${kvEsc(a.nom || a.email || '')}</h3><button class="modal-close" onclick="document.getElementById('quota-modal').remove()">✕</button></div>
+    <div class="kpi-grid" style="grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:18px;">
+      <div class="kpi-card" style="padding:14px;"><div class="kpi-value" style="font-size:20px;">${pool == null ? '∞' : fmtGo(pool)}</div><div class="kpi-label">Stock total</div></div>
+      <div class="kpi-card" style="padding:14px;"><div class="kpi-value" style="font-size:20px;">${fmtGo(used)}</div><div class="kpi-label">Distribué</div></div>
+      <div class="kpi-card" style="padding:14px;"><div class="kpi-value" style="font-size:20px; color:${pool != null && pool - used <= 0 ? 'var(--danger)' : 'var(--success)'};">${pool == null ? '∞' : fmtGo(Math.max(0, pool - used))}</div><div class="kpi-label">Restant</div></div>
+    </div>
+    <div class="input-group"><label>Action</label><select id="q-mode">
+      <option value="add">➕ Ajouter des Go</option>
+      <option value="remove">➖ Retirer des Go</option>
+      <option value="set">✏️ Fixer le stock total</option>
+      <option value="unlimited">∞ Stock illimité</option>
+    </select></div>
+    <div class="input-group" id="q-amount-box"><label id="q-label">Nombre de Go à ajouter</label><input type="number" id="q-gb" min="0" step="0.5" placeholder="Ex : 50">
+      <div class="chips">${[10, 20, 50, 100, 200, 500].map(v => `<span class="chip" onclick="document.getElementById('q-gb').value=${v}; kvQuotaPreview()">${v} Go</span>`).join('')}</div></div>
+    <p id="q-preview" style="color:var(--text-muted); font-size:13px; margin:-4px 0 14px;"></p>
+    <button class="btn btn-primary" style="width:100%;" id="q-go">Valider</button>
+    <div style="margin-top:20px;"><b style="font-size:13px;">Historique</b><div id="q-log" style="margin-top:8px;"><p style="color:var(--text-muted); font-size:12px;">Chargement...</p></div></div>
+  </div></div>`;
+  const labels = { add: 'Nombre de Go à ajouter', remove: 'Nombre de Go à retirer', set: 'Nouveau stock total (Go)' };
+  window.kvQuotaPreview = () => {
+    const mode = $('#q-mode').value, g = +$('#q-gb').value;
+    $('#q-amount-box').style.display = mode === 'unlimited' ? 'none' : 'block';
+    if (mode !== 'unlimited') $('#q-label').textContent = labels[mode];
+    if (mode === 'set' && $('#q-gb').value === '' && pool != null) $('#q-gb').value = pool;
+    const base = pool == null ? used : pool;
+    let after = mode === 'add' ? base + (g || 0) : mode === 'remove' ? Math.max(0, base - (g || 0)) : mode === 'set' ? (g || 0) : null;
+    $('#q-preview').innerHTML = after == null ? 'Le revendeur pourra distribuer sans limite.'
+      : `Nouveau stock : <b style="color:var(--gold-text)">${fmtGo(after)}</b> · restant après : <b style="color:${after - used < 0 ? 'var(--danger)' : 'var(--success)'}">${fmtGo(after - used)}</b>${after < used ? ' (déjà distribué plus que ça : il ne pourra plus créer de codes)' : ''}`;
+  };
+  $('#q-mode').onchange = () => { $('#q-gb').value = ''; kvQuotaPreview(); };
+  $('#q-gb').oninput = kvQuotaPreview; kvQuotaPreview();
+  $('#q-go').onclick = async () => {
+    const mode = $('#q-mode').value, g = $('#q-gb').value;
+    if (mode !== 'unlimited' && (g === '' || +g < 0)) return showToast('Indiquez un nombre de Go', 'err');
+    const { error } = await db.rpc('panel_staff_pool', { p_user_id: uid, p_mode: mode, p_gb: mode === 'unlimited' ? null : +g });
+    if (error) return showToast(/function/i.test(error.message) ? 'Exécutez supabase_11a_quota_revendeur.sql' : error.message, 'err');
+    document.getElementById('quota-modal').remove(); showToast('Quota mis à jour'); renderAdmin();
+  };
+  const { data: log } = await db.rpc('panel_pool_log', { p_user_id: uid });
+  const box = document.getElementById('q-log'); if (!box) return;
+  const names = { add: '➕ Ajout', remove: '➖ Retrait', set: '✏️ Fixé', unlimited: '∞ Illimité' };
+  box.innerHTML = (log && log.length) ? log.map(l => `<div style="display:flex; justify-content:space-between; gap:10px; font-size:12px; padding:8px 0; border-bottom:1px solid var(--glass-border);"><span>${names[l.action] || l.action}${l.amount_gb != null && l.action !== 'set' ? ' ' + fmtGo(l.amount_gb) : ''}</span><span style="color:var(--text-muted);">${l.before_gb == null ? '∞' : fmtGo(l.before_gb)} → <b style="color:var(--gold-text)">${l.after_gb == null ? '∞' : fmtGo(l.after_gb)}</b> · ${kvDateTime(l.created_at)}</span></div>`).join('')
+    : '<p style="color:var(--text-muted); font-size:12px;">Aucun changement pour le moment.</p>';
+};
+
+// ===================== APPLICATION : MISE À JOUR + NOTIFICATIONS =====================
+async function renderAppPage() {
+  $('#page-content').innerHTML = `
+    <div class="page-header"><div><h1>Application</h1><p>Mise à jour obligatoire et notifications envoyées aux utilisateurs</p></div><button class="btn btn-glass" onclick="renderAppPage()">Actualiser</button></div>
+    <div id="app-body"><p style="color:var(--text-muted);">Chargement...</p></div>`;
+  // Note : db.rpc() n'est pas une vraie Promise (pas de .catch) ; on l'enveloppe.
+  const safeRpc = (name, args) => Promise.resolve(db.rpc(name, args)).then(r => r, e => ({ error: e }));
+  const [r1, r2, secR] = await Promise.all([safeRpc('panel_app_get'), safeRpc('panel_msg_list'), safeRpc('panel_security_stats')]);
+  const { data, error } = r1 || {};
+  const { data: msgs, error: mErr } = r2 || {};
+  const box = $('#app-body'); if (!box) return;
+  if (error || mErr) return box.innerHTML = `<div class="card"><p style="color:var(--danger);">${kvEsc((error || mErr).message || String(error || mErr))}</p><p style="color:var(--text-muted); margin-top:8px;">Exécutez supabase_11b et 11c dans Supabase.</p></div>`;
+  const sec = (secR && !secR.error && secR.data) ? secR.data : null;
+  const st = data.settings || {}, versions = data.versions || [];
+  const newest = versions.reduce((m, v) => Math.max(m, +v.version_code || 0), 0);
+  const totalPhones = versions.reduce((s, v) => s + (+v.phones || 0), 0);
+  const blockedPhones = versions.filter(v => (+v.version_code || 0) < (+st.min_version || 0)).reduce((s, v) => s + (+v.phones || 0), 0);
+  const kinds = { info: '📢 Info', update: '⬆️ Mise à jour', promo: '🏷️ Promo', alert: '⚠️ Alerte' };
+  const auds = { all: 'Tout le monde', code: 'Clients avec code', free: 'Utilisateurs gratuits' };
+  box.innerHTML = `
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>Versions installées</h3>${st.min_version ? `<span class="badge ${blockedPhones ? 'badge-warning' : 'badge-success'}">${blockedPhones} bloqué(s)</span>` : ''}</div>
+      ${versions.length ? versions.map(v => {
+        const vc = +v.version_code || 0, pct = totalPhones ? Math.round((+v.phones) * 100 / totalPhones) : 0;
+        const tag = vc < (+st.min_version || 0) ? '<span class="badge badge-danger">Bloquée</span>' : (vc === newest ? '<span class="badge badge-success">La plus récente</span>' : '');
+        return `<div style="margin-bottom:12px;"><div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;"><span><b style="color:var(--gold-text)">Version ${vc || '?'}</b> ${v.version_name ? '(' + kvEsc(v.version_name) + ')' : ''} ${tag}</span><span style="color:var(--text-muted);">${v.phones} tél. · ${v.active_7d} actifs 7 j</span></div><div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${vc < (+st.min_version || 0) ? 'background:#E5484D;' : ''}"></div></div></div>`;
+      }).join('') : '<p style="color:var(--text-muted);">Aucune donnée pour le moment : elles apparaissent quand les téléphones ouvrent la nouvelle application.</p>'}
+      <p style="color:var(--text-muted); font-size:12px; margin-top:6px;">Le numéro de version est le numéro du build GitHub (Actions → #numéro). Le nom de l'APK le contient aussi : KAMER-VPN-v<b>57</b>-arm64.</p>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>🛡️ Sécurité anti-triche</h3>${sec ? `<span class="badge ${sec.level >= 2 ? 'badge-danger' : (sec.level == 1 ? 'badge-success' : 'badge-warning')}">${['Désactivée', 'Normale', 'Stricte'][sec.level] || '—'}</span>` : ''}</div>
+      ${sec ? `
+      <form id="sec-form">
+        <div class="input-group"><label>Niveau de protection</label><select id="sec-level">
+          <option value="0" ${sec.level == 0 ? 'selected' : ''}>Désactivée — aucune vérification</option>
+          <option value="1" ${sec.level == 1 ? 'selected' : ''}>Normale — bloque les outils d'attaque (recommandé)</option>
+          <option value="2" ${sec.level == 2 ? 'selected' : ''}>Stricte — bloque aussi les téléphones rootés</option>
+        </select></div>
+        <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">« Normale » refuse la connexion si GameGuardian, Frida, un débogueur ou une capture de trafic est actif. « Stricte » bloque en plus tous les téléphones rootés (⚠️ cela peut exclure des clients honnêtes qui ont rooté leur téléphone).</p>
+        <div class="kpi-grid" style="grid-template-columns:repeat(2,1fr); gap:10px; margin-bottom:14px;">
+          <div class="kpi-card" style="padding:14px;"><div class="kpi-value" style="font-size:22px; color:${sec.rooted ? 'var(--warning)' : 'var(--success)'};">${sec.rooted}</div><div class="kpi-label">Téléphones rootés</div></div>
+          <div class="kpi-card" style="padding:14px;"><div class="kpi-value" style="font-size:22px;">${(sec.signatures || []).length}</div><div class="kpi-label">Signatures d'APK vues</div></div>
+        </div>
+        ${(sec.signatures || []).length > 1 ? `<p style="color:var(--warning); font-size:12px; margin:-4px 0 12px;">⚠️ Plusieurs signatures détectées : il existe peut-être une version clonée de votre application en circulation.</p>` : ''}
+        ${(sec.blocked_recent || []).length ? `<div style="margin-bottom:12px;"><b style="font-size:13px;">Tentatives bloquées récemment (${sec.blocked_recent.length})</b>${sec.blocked_recent.slice(0, 10).map(b => `<div style="display:flex; justify-content:space-between; font-size:12px; padding:6px 0; border-bottom:1px solid var(--glass-border);"><span>${kvEsc(b.device_id || '')}</span><span style="color:var(--warning);">${kvEsc(b.sec_tag || '')} · ${kvDateTime(b.last_seen)}</span></div>`).join('')}</div>` : ''}
+        <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer le niveau</button>
+      </form>` : '<p style="color:var(--text-muted);">Exécutez supabase_13_securite.sql pour activer cette section.</p>'}
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>Mise à jour</h3></div>
+      <form id="upd-form">
+        <div class="opt-row">
+          <div class="input-group"><label>Version minimale (en dessous = bloquée)</label><input type="number" id="u-min" min="0" step="1" value="${st.min_version || 0}">
+            ${newest ? `<div class="chips"><span class="chip" onclick="document.getElementById('u-min').value=${newest}">Bloquer tout sauf v${newest}</span><span class="chip" onclick="document.getElementById('u-min').value=0">Ne rien bloquer</span></div>` : ''}</div>
+          <div class="input-group"><label>Dernière version (proposée)</label><input type="number" id="u-latest" min="0" step="1" value="${st.latest_version || newest || 0}"></div>
+        </div>
+        <div class="opt-row">
+          <div class="input-group"><label>Nom de la version</label><input id="u-name" value="${kvEsc(st.latest_name || '')}" placeholder="Ex : 1.2.0"></div>
+          <div class="input-group"><label>Lien de téléchargement</label><input id="u-url" value="${kvEsc(st.update_url || '')}" placeholder="https://t.me/moustvpn ou lien de l'APK"></div>
+        </div>
+        <div class="input-group"><label>Message affiché</label><textarea id="u-msg" style="height:80px;" placeholder="Ex : Nouvelle version plus rapide, téléchargez-la sur notre Telegram.">${kvEsc(st.update_message || '')}</textarea></div>
+        <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">Les téléphones dont la version est <b>inférieure à la version minimale</b> sont bloqués : le VPN se coupe et l'application affiche « Mise à jour obligatoire » avec le bouton de téléchargement, même sans internet ensuite. Ceux qui ont une version inférieure à la « dernière version » voient seulement une proposition de mise à jour.</p>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer</button>
+      </form>
+    </div>
+
+    <div class="card" style="margin-bottom:24px;">
+      <div class="card-header"><h3>Envoyer une notification</h3></div>
+      <form id="msg-form">
+        <div class="opt-row">
+          <div class="input-group"><label>Type</label><select id="m-kind">${Object.entries(kinds).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+          <div class="input-group"><label>Envoyer à</label><select id="m-aud">${Object.entries(auds).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div>
+        </div>
+        <div class="input-group"><label>Titre</label><input id="m-title" maxlength="80" required placeholder="Ex : Nouvelle mise à jour disponible"></div>
+        <div class="input-group"><label>Message</label><textarea id="m-body" maxlength="1000" required style="height:100px;" placeholder="Votre message..."></textarea></div>
+        <div class="opt-row">
+          <div class="input-group"><label>Bouton : texte (facultatif)</label><input id="m-btn" maxlength="30" placeholder="Ex : Télécharger"></div>
+          <div class="input-group"><label>Bouton : lien</label><input id="m-url" placeholder="https://..."></div>
+        </div>
+        <div class="input-group"><label>Visible jusqu'au (facultatif)</label><input type="date" id="m-exp"></div>
+        <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">Le message s'affiche à l'ouverture de l'application (et en notification Android) puis reste dans la cloche 🔔. Les téléphones le reçoivent dès qu'ils ouvrent ou utilisent l'application (au plus tard 15 min).</p>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Envoyer</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><h3>Notifications envoyées (${(msgs || []).length})</h3></div>
+      ${(msgs || []).length ? msgs.map(m => {
+        const exp = m.expires_at && new Date(m.expires_at) < new Date();
+        return `<div class="tester"><div class="top"><div style="flex:1; min-width:0;"><b>${(kinds[m.kind] || '📢').split(' ')[0]} ${kvEsc(m.title)}</b><br><small>${kvEsc(m.body).slice(0, 220)}</small><br><small>${auds[m.audience] || m.audience} · ${kvDateTime(m.created_at)} · 👁️ vu par ${m.seen_count}${m.expires_at ? ' · ' + (exp ? 'expiré' : 'jusqu\'au ' + fmtDate(m.expires_at)) : ''}</small></div>
+          <button class="btn btn-sm btn-danger" style="margin-left:10px;" onclick="kvMsgDelete(${m.id})">Supprimer</button></div></div>`;
+      }).join('') : '<p style="color:var(--text-muted);">Aucune notification envoyée.</p>'}
+    </div>`;
+
+  const secForm = $('#sec-form');
+  if (secForm) secForm.onsubmit = async (e) => {
+    e.preventDefault();
+    const lvl = +$('#sec-level').value;
+    if (lvl === 2 && !confirm('Mode strict : tous les téléphones rootés seront bloqués, y compris des clients honnêtes. Continuer ?')) return;
+    const { error } = await db.rpc('panel_security_save', { p_level: lvl });
+    if (error) return showToast(error.message, 'err');
+    showToast('Niveau de sécurité enregistré'); renderAppPage();
+  };
+
+  $('#upd-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const min = Math.max(0, Math.round(+$('#u-min').value || 0));
+    if (min > newest && newest > 0 && !confirm(`La version minimale (${min}) est plus grande que la plus récente vue (${newest}) : TOUT le monde sera bloqué. Continuer ?`)) return;
+    const { error } = await db.rpc('panel_app_save', { p: { min_version: min, latest_version: Math.max(0, Math.round(+$('#u-latest').value || 0)), latest_name: $('#u-name').value, update_url: $('#u-url').value, update_message: $('#u-msg').value } });
+    if (error) return showToast(error.message, 'err');
+    showToast('Réglages de mise à jour enregistrés'); renderAppPage();
+  };
+  $('#msg-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const url = $('#m-url').value.trim();
+    if (url && !/^https?:\/\//i.test(url)) return showToast('Le lien doit commencer par https://', 'err');
+    const { error } = await db.rpc('panel_msg_send', { p: { kind: $('#m-kind').value, audience: $('#m-aud').value, title: $('#m-title').value, body: $('#m-body').value, url, url_label: $('#m-btn').value, expires_at: $('#m-exp').value ? new Date($('#m-exp').value + 'T23:59:00').toISOString() : '' } });
+    if (error) return showToast(error.message, 'err');
+    showToast('Notification envoyée ✅'); renderAppPage();
+  };
 }
+window.renderAppPage = renderAppPage;
+window.kvMsgDelete = async (id) => {
+  if (!confirm('Supprimer cette notification ? Elle disparaîtra des téléphones.')) return;
+  const { error } = await db.rpc('panel_msg_delete', { p_id: id });
+  if (error) return showToast(error.message, 'err');
+  showToast('Notification supprimée'); renderAppPage();
+};
+
+
+const kvVer = document.getElementById('panel-ver');
+if (kvVer) { kvVer.style.color = 'var(--text-muted)'; kvVer.textContent = 'Panel KAMER VPN · version du 28/12 ✓'; }
 init();
 </script>
 </body>
