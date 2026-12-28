@@ -389,7 +389,7 @@ async function renderDevices() {
   let serverNames = {};
   const loadDevices = async () => {
     const [{ data }, { data: srv }] = await Promise.all([
-      db.from('devices').select('id, device_id, nom, bloque, last_seen, expires_at, data_used_gb, server_usage, codes(code, nom, expires_at, configs, is_test)').order('last_seen', {ascending: false}).limit(50),
+      db.from('devices').select('id, device_id, nom, bloque, last_seen, created_at, expires_at, data_used_gb, server_usage, codes(code, nom, expires_at, configs, is_test)').order('last_seen', {ascending: false}).limit(50),
       db.from('servers').select('id, nom')
     ]);
     serverNames = Object.fromEntries((srv || []).map(x => [String(x.id), x.nom]));
@@ -426,7 +426,7 @@ async function renderDevices() {
         const color = (full || cfgExp) ? '#E5484D' : pct >= 70 ? '#F0A35E' : '';
         return `<div style="margin-top:10px;">
             <div style="display:flex; justify-content:space-between; gap:8px; font-size:12px; color:var(--text-muted);">
-              <span>${serverNames[sid] || 'Serveur ' + sid}${cfgExp ? ' · <span style="color:#ef4444;">expiré</span>' : ''}</span>
+              <span>${serverNames[sid] || 'Serveur ' + sid}${cfg.expires_at ? ` · exp. <b style="color:${cfgExp ? '#ef4444' : 'var(--text-muted)'};">${fmtDate(cfg.expires_at)}</b>` : ''}${cfgExp ? ' <span style="color:#ef4444;">(expiré)</span>' : ''}</span>
               <span>${fmtGo(used)}${quota > 0 ? ` / ${fmtGo(quota)}` : ' · illimité'}${full ? ' · <span style="color:#ef4444;">épuisé</span>' : ''}</span>
             </div>
             ${quota > 0 ? `<div class="progress-bar" style="width:100%;"><div class="progress-fill" style="width:${pct}%;${color ? 'background:' + color + ';' : ''}"></div></div>` : ''}
@@ -439,6 +439,7 @@ async function renderDevices() {
             <small>📱 ${kvPhoneName(d)}<br>ID: ${d.device_id} • Code: ${d.codes?.code || 'Aucun'}</small>
             <div style="margin-top:8px;">${isTrial ? '<span class="badge badge-blue">🎁 Essai</span>' : ''}${statusBadge}<span class="badge ${online ? 'badge-success' : 'badge-danger'}">${online ? 'En ligne' : 'Hors ligne'}</span></div>
             <div style="margin-top:10px; font-size:12px;">${expLine} • Total : <b>${fmtGo(d.data_used_gb)}</b></div>
+            <div style="margin-top:4px; font-size:12px; color:var(--text-muted);">Créé le : <b>${d.created_at ? fmtDate(d.created_at) : '—'}</b></div>
             ${bars}
           </div>
           <div class="item-actions" style="display:flex; flex-direction:column; gap:8px;">
@@ -467,7 +468,7 @@ async function renderDevices() {
     }
     const { data: codes } = await db.from('codes').select('id').or(`code.ilike.%${e}%,nom.ilike.%${e}%`).limit(300);
     const codeIds = (codes || []).map(c => c.id);
-    const sel = 'id, device_id, nom, bloque, last_seen, expires_at, data_used_gb, server_usage, codes(code, nom, expires_at, configs, is_test)';
+    const sel = 'id, device_id, nom, bloque, last_seen, created_at, expires_at, data_used_gb, server_usage, codes(code, nom, expires_at, configs, is_test)';
     const queries = [ db.from('devices').select(sel).or(`nom.ilike.%${e}%,device_id.ilike.%${e}%`).order('last_seen', {ascending: false}).limit(300) ];
     if (codeIds.length) queries.push(db.from('devices').select(sel).in('code_id', codeIds).order('last_seen', {ascending: false}).limit(300));
     const results = await Promise.all(queries);
