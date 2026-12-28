@@ -251,7 +251,13 @@ svg.ico { width: 20px; height: 20px; stroke-width: 2; stroke: currentColor; fill
 <div id="toast-container"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>window.supabase||document.write('<scr'+'ipt src="https://unpkg.com/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></scr'+'ipt>');</script>
 <script>
+if (!window.supabase) {
+  var kvV = document.getElementById('panel-ver');
+  if (kvV) { kvV.style.color = 'var(--danger)'; kvV.textContent = '⚠️ Chargement impossible : vérifiez votre connexion internet puis rechargez la page.'; }
+  throw new Error('supabase non chargé');
+}
 
 const db = supabase.createClient('https://qstexkucbgveakncwlmt.supabase.co', 'sb_publishable_7C1_MDH6qDhZQf8Cofhrbw_fIx2jbEX');
 // Admin : les pages n'affichent que TON espace (les serveurs, codes et appareils des partenaires restent chez eux).
