@@ -544,24 +544,36 @@ window.openAssignServer = async (serverId) => {
   }).join('');
   const saveBtn = document.getElementById('assign-save');
   saveBtn.disabled = false;
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
   saveBtn.onclick = async () => {
-    saveBtn.disabled = true; saveBtn.textContent = 'Enregistrement…';
-    const boxes = [...document.querySelectorAll('.assign-cb')];
-    let changed = 0, failed = 0;
-    for (const box of boxes) {
+    // On ne traite QUE les comptes réellement modifiés (déjà enregistrés = ignorés), donc réessayer est sûr.
+    const changes = [];
+    for (const box of [...document.querySelectorAll('.assign-cb')]) {
       const a = accounts[+box.dataset.i];
-      const desired = box.checked;
-      if (desired === has(a)) continue;
+      if (box.checked === has(a)) continue;
       let base = a.allowed_servers ? a.allowed_servers.map(String) : [...allIds];
-      if (desired) { if (!base.includes(sid)) base.push(sid); }
+      if (box.checked) { if (!base.includes(sid)) base.push(sid); }
       else { base = base.filter(x => x !== sid); }
-      const newAllowed = base.length === allIds.length ? null : base;
-      const { error: e2 } = await db.rpc('panel_staff_update', { p_user_id: a.user_id, p: { allowed_servers: newAllowed } });
-      if (e2) { failed++; } else { changed++; a.allowed_servers = newAllowed; }
+      changes.push({ a, newAllowed: base.length === allIds.length ? null : base });
     }
-    const m = document.getElementById('assign-modal'); if (m) m.remove();
-    if (failed) showToast(`${changed} mis à jour, ${failed} échec(s)`, 'err');
-    else showToast(changed ? `Attribution mise à jour (${changed} compte(s))` : 'Aucun changement');
+    if (!changes.length) { const m = document.getElementById('assign-modal'); if (m) m.remove(); showToast('Aucun changement'); return; }
+    saveBtn.disabled = true;
+    let done = 0, failed = 0;
+    for (const c of changes) {
+      saveBtn.textContent = `Enregistrement ${done + 1}/${changes.length}…`;
+      try {
+        const { error: e2 } = await withTimeout(db.rpc('panel_staff_update', { p_user_id: c.a.user_id, p: { allowed_servers: c.newAllowed } }), 15000);
+        if (e2) { failed++; } else { c.a.allowed_servers = c.newAllowed; }
+      } catch (_) { failed++; }
+      done++;
+    }
+    if (failed) {
+      saveBtn.disabled = false; saveBtn.textContent = `Réessayer (${failed} échec(s))`;
+      showToast(`${done - failed} enregistré(s), ${failed} échec(s) — connexion lente, re-clique pour réessayer`, 'err');
+    } else {
+      const m = document.getElementById('assign-modal'); if (m) m.remove();
+      showToast(`Attribution mise à jour (${done} compte(s))`);
+    }
   };
 };
 
@@ -1159,7 +1171,8 @@ async function renderAdmin() {
   $('#page-content').innerHTML = `
     <div class="page-header"><div><h1>${state.partner ? 'Mes revendeurs' : 'Comptes'}</h1><p>${state.partner ? 'Les revendeurs de votre espace partenaire' : 'Administrateurs, partenaires et revendeurs du panel'}</p></div><button class="btn btn-primary" onclick="openStaffModal()">${ICONS.plus} ${state.partner ? 'Nouveau revendeur' : 'Créer un compte'}</button></div>
     <div class="opt-row" style="margin-bottom:24px;"><div class="input-group" style="margin:0; flex:2;"><input type="search" id="staff-search" placeholder="Rechercher un nom, un e-mail..."></div><div class="input-group" style="margin:0;${state.partner ? 'display:none;' : ''}"><select id="staff-type"><option value="all">Tous (mon espace)</option><option value="revendeur">Revendeurs</option><option value="partenaire">🤝 Partenaires</option><option value="admin">Admins</option><option value="sub">Revendeurs des partenaires</option></select></div></div>
-    <div id="staff-list"><p style="color:var(--text-muted);">Chargement...</p></div>`;
+    <div id="staff-list"><p style="color:var(--text-muted);">Chargement...</p></div>
+    ${state.isOwner && !state.partner ? `<div class="card" style="margin-top:28px; border:1px solid var(--danger);"><div class="card-header"><h3 style="color:var(--danger);">⚠️ Zone dangereuse</h3></div><p style="color:var(--text-muted); font-size:13px; margin:4px 0 14px;">Réinitialiser le panel efface <b>définitivement</b> tous les clients, codes, appareils, comptes revendeurs/partenaires/admins, serveurs, paiements et logs. Seuls <b>ton compte propriétaire</b> et la configuration sont conservés. <b style="color:var(--danger);">Action irréversible.</b></p><button class="btn btn-danger" onclick="openResetPanel()">🗑️ Réinitialiser le panel</button></div>` : ''}`;
   const [{ data, error }, { data: servers }] = await Promise.all([db.rpc('panel_staff_list'), db.from('servers').select('id, nom')]);
   const box = $('#staff-list'); if (!box) return;
   if (error) return box.innerHTML = `<div class="card"><p style="color:var(--danger);">${kvEsc(error.message)}</p><p style="color:var(--text-muted); margin-top:8px;">Exécutez supabase_10a, 10b et 10c dans Supabase.</p></div>`;
@@ -1172,6 +1185,30 @@ async function renderAdmin() {
   };
   $('#staff-search').oninput = draw; $('#staff-type').onchange = draw; draw();
 }
+
+window.openResetPanel = () => {
+  if (!state.isOwner) return showToast('Réservé au propriétaire', 'err');
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="reset-modal"><div class="modal-content"><div class="modal-header"><h3 style="color:var(--danger);">⚠️ Réinitialiser le panel</h3><button class="modal-close" onclick="document.getElementById('reset-modal').remove()">✕</button></div>
+    <p style="font-size:13px; margin:0 0 8px;">Cette action va <b>effacer définitivement</b> :</p>
+    <ul style="font-size:13px; color:var(--text-muted); margin:0 0 12px 18px; padding:0;"><li>Tous les clients, codes et appareils</li><li>Tous les comptes revendeurs, partenaires et admins</li><li>Tous les serveurs</li><li>Les paiements, logs et données du bot</li></ul>
+    <p style="font-size:13px; margin:0 0 10px;">On garde uniquement <b>ton compte propriétaire</b> et la configuration.</p>
+    <p style="font-size:13px; color:var(--danger); margin:0 0 8px;"><b>C'est irréversible.</b> Pour confirmer, tape <b>REINITIALISER</b> ci-dessous :</p>
+    <div class="input-group"><input id="reset-word" type="text" autocomplete="off" autocapitalize="characters" placeholder="REINITIALISER"></div>
+    <button class="btn btn-danger" id="reset-go" style="width:100%;" disabled>Tout effacer</button></div></div>`;
+  const inp = document.getElementById('reset-word'), btn = document.getElementById('reset-go');
+  inp.oninput = () => { btn.disabled = (inp.value.trim() !== 'REINITIALISER'); };
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = 'Réinitialisation…';
+    const to = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('timeout')), ms))]);
+    try {
+      const { error } = await to(db.rpc('owner_reset_all', { p_confirm: 'REINITIALISER' }), 60000);
+      if (error) { btn.disabled = false; btn.textContent = 'Tout effacer'; return showToast(error.message, 'err'); }
+      const m = document.getElementById('reset-modal'); if (m) m.remove();
+      showToast('Panel réinitialisé ✅');
+      setTimeout(() => location.reload(), 1500);
+    } catch (e) { btn.disabled = false; btn.textContent = 'Tout effacer'; showToast('Connexion trop lente, réessaie', 'err'); }
+  };
+};
 
 function kvStaffCard(a) {
   if (a.role === 'partenaire') return kvPartnerCard(a);
