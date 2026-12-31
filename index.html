@@ -514,11 +514,56 @@ async function renderConfigs() {
     </div>
     <div class="card"><div class="card-header"><h3>Liste des serveurs</h3></div><div id="server-list"></div></div>`;
   const { data: servers } = await db.from('servers').select('*').order('id');
+  window.__kvAllServers = servers || [];
   const list = $('#server-list');
   if (servers && servers.length > 0) {
-    list.innerHTML = servers.map(s => `<div class="list-item"><div class="item-info"><p>${s.data?.Flag || ''} ${s.nom}</p><small>Type: ${s.type}</small></div><div class="item-actions"><button class="btn btn-sm btn-glass" onclick="openEditServerModal('${s.id}')">Modifier</button><button class="btn btn-sm btn-danger" onclick="deleteServer('${s.id}')">Suppr.</button></div></div>`).join('');
+    list.innerHTML = servers.map(s => `<div class="list-item"><div class="item-info"><p>${s.data?.Flag || ''} ${s.nom}</p><small>Type: ${s.type}</small></div><div class="item-actions"><button class="btn btn-sm btn-glass" onclick="openAssignServer('${s.id}')">👥 Attribuer</button><button class="btn btn-sm btn-glass" onclick="openEditServerModal('${s.id}')">Modifier</button><button class="btn btn-sm btn-danger" onclick="deleteServer('${s.id}')">Suppr.</button></div></div>`).join('');
   } else { list.innerHTML = '<p style="color:var(--text-muted);">Aucun serveur configuré.</p>'; }
 }
+
+// Attribuer un serveur à des comptes (revendeurs/admins) : écrit dans leur allowed_servers.
+window.openAssignServer = async (serverId) => {
+  const sid = String(serverId);
+  const srv = (window.__kvAllServers || []).find(s => String(s.id) === sid) || {};
+  const srvName = srv.nom || ('Serveur ' + sid);
+  const allIds = (window.__kvAllServers || []).map(s => String(s.id));
+  document.getElementById('modal-container').innerHTML = `<div class="modal-overlay" id="assign-modal"><div class="modal-content"><div class="modal-header"><h3>👥 Attribuer : ${kvEsc(srvName)}</h3><button class="modal-close" onclick="document.getElementById('assign-modal').remove()">✕</button></div>
+    <p style="color:var(--text-muted); font-size:12px; margin-bottom:12px;">Coche les comptes autorisés à vendre ce serveur. Décoche pour le leur retirer.</p>
+    <div id="assign-list"><p style="color:var(--text-muted);">Chargement…</p></div>
+    <button class="btn btn-primary" id="assign-save" style="width:100%; margin-top:12px;" disabled>Valider</button></div></div>`;
+  const { data: staff, error } = await db.rpc('panel_staff_list');
+  if (error) { const el = document.getElementById('assign-list'); if (el) el.innerHTML = '<p style="color:var(--danger);">Erreur : ' + kvEsc(error.message) + '</p>'; return; }
+  const accounts = (staff || []).filter(a => (a.role === 'revendeur' || a.role === 'admin') && !a.is_owner);
+  if (!accounts.length) { const el = document.getElementById('assign-list'); if (el) el.innerHTML = '<p style="color:var(--text-muted);">Aucun revendeur ni administrateur.</p>'; return; }
+  const has = (a) => a.allowed_servers == null || (a.allowed_servers || []).map(String).includes(sid);
+  const el = document.getElementById('assign-list');
+  if (!el) return;
+  el.innerHTML = accounts.map((a, i) => {
+    const label = (a.nom || a.email || a.user_id) + ' · ' + (a.role === 'admin' ? 'Admin' : 'Revendeur');
+    return `<label class="check-line" style="display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid var(--glass-border);"><input type="checkbox" class="assign-cb" data-i="${i}" ${has(a) ? 'checked' : ''}> <span>${kvEsc(label)}</span></label>`;
+  }).join('');
+  const saveBtn = document.getElementById('assign-save');
+  saveBtn.disabled = false;
+  saveBtn.onclick = async () => {
+    saveBtn.disabled = true; saveBtn.textContent = 'Enregistrement…';
+    const boxes = [...document.querySelectorAll('.assign-cb')];
+    let changed = 0, failed = 0;
+    for (const box of boxes) {
+      const a = accounts[+box.dataset.i];
+      const desired = box.checked;
+      if (desired === has(a)) continue;
+      let base = a.allowed_servers ? a.allowed_servers.map(String) : [...allIds];
+      if (desired) { if (!base.includes(sid)) base.push(sid); }
+      else { base = base.filter(x => x !== sid); }
+      const newAllowed = base.length === allIds.length ? null : base;
+      const { error: e2 } = await db.rpc('panel_staff_update', { p_user_id: a.user_id, p: { allowed_servers: newAllowed } });
+      if (e2) { failed++; } else { changed++; a.allowed_servers = newAllowed; }
+    }
+    const m = document.getElementById('assign-modal'); if (m) m.remove();
+    if (failed) showToast(`${changed} mis à jour, ${failed} échec(s)`, 'err');
+    else showToast(changed ? `Attribution mise à jour (${changed} compte(s))` : 'Aucun changement');
+  };
+};
 
 window.openAddServerModal = () => {
   const TYPES = { D:['SSH direct','ServerIP ServerPort ServerUser ServerPass Payload'], H:['SSH + proxy','ServerIP ServerPort ServerUser ServerPass ProxyIP ProxyPort Payload'], S:['SSH + SSL/SNI','ServerIP ServerPort ServerUser ServerPass SSLPort SNI'], P:['SSH + SSL + payload','ServerIP ServerPort ServerUser ServerPass SSLPort SNI Payload'], L:['SlowDNS','ServerIP ServerPort ServerUser ServerPass SlowChave NameServer SlowDns'], U:['UDP','udpserver udpauth udpobfs udpbuffer udpdown udpup'], V:['V2Ray / Xray','v2rayJson'], Y:['Hysteria','hysteriaServer hysteriaAuth hysteriaSNI hysteriaObfs hysteriaVersion hysteriaReceiveWindow'], SB:['sing-box (lien ou JSON)','sbConfig'], WS:['SSH WebSocket','ServerIP ServerPort ServerUser ServerPass wsHost wsPort wsPath wsBackend wsExtraHeaders wsPayload'], RT:['SSH request','ServerIP ServerPort ServerUser ServerPass rtHost rtPort rtPayload'] };
@@ -2090,7 +2135,7 @@ window.kvMsgDelete = async (id) => {
 
 
 const kvVer = document.getElementById('panel-ver');
-if (kvVer) { kvVer.style.color = 'var(--text-muted)'; kvVer.textContent = 'Panel KAMER VPN · version du 28/12 ✓'; }
+if (kvVer) { kvVer.style.color = 'var(--text-muted)'; kvVer.textContent = 'Panel KAMER VPN · version du 31/12 ✓'; }
 init();
 </script>
 </body>
