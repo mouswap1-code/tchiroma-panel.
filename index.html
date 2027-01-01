@@ -2101,7 +2101,8 @@ async function renderAppPage() {
           <div class="input-group"><label>Nom de la version</label><input id="u-name" value="${kvEsc(st.latest_name || '')}" placeholder="Ex : 1.2.0"></div>
           <div class="input-group"><label>Lien de téléchargement</label><input id="u-url" value="${kvEsc(st.update_url || '')}" placeholder="https://t.me/moustvpn ou lien de l'APK"></div>
         </div>
-        <div class="input-group"><label>Message affiché</label><textarea id="u-msg" style="height:80px;" placeholder="Ex : Nouvelle version plus rapide, téléchargez-la sur notre Telegram.">${kvEsc(st.update_message || '')}</textarea></div>
+        <div class="input-group"><label>Lien chaîne WhatsApp <span style="color:var(--text-muted); font-weight:400;">(modifiable sans mettre à jour l'app)</span></label><input id="u-whatsapp" value="${kvEsc(st.whatsapp_url || '')}" placeholder="https://whatsapp.com/channel/..."></div>
+        <div class="input-group"><label>Message affiché</label><textarea id="u-msg" style="height:80px;" placeholder="Ex : Nouvelle version plus rapide, téléchargez-la sur notre chaîne WhatsApp.">${kvEsc(st.update_message || '')}</textarea></div>
         <p style="color:var(--text-muted); font-size:12px; margin:-6px 0 14px;">Les téléphones dont la version est <b>inférieure à la version minimale</b> sont bloqués : le VPN se coupe et l'application affiche « Mise à jour obligatoire » avec le bouton de téléchargement, même sans internet ensuite. Ceux qui ont une version inférieure à la « dernière version » voient seulement une proposition de mise à jour.</p>
         <button type="submit" class="btn btn-primary" style="width:100%;">Enregistrer</button>
       </form>
@@ -2149,7 +2150,7 @@ async function renderAppPage() {
     e.preventDefault();
     const min = Math.max(0, Math.round(+$('#u-min').value || 0));
     if (min > newest && newest > 0 && !confirm(`La version minimale (${min}) est plus grande que la plus récente vue (${newest}) : TOUT le monde sera bloqué. Continuer ?`)) return;
-    const { error } = await db.rpc('panel_app_save', { p: { min_version: min, latest_version: Math.max(0, Math.round(+$('#u-latest').value || 0)), latest_name: $('#u-name').value, update_url: $('#u-url').value, update_message: $('#u-msg').value } });
+    const { error } = await db.rpc('panel_app_save', { p: { min_version: min, latest_version: Math.max(0, Math.round(+$('#u-latest').value || 0)), latest_name: $('#u-name').value, update_url: $('#u-url').value, update_message: $('#u-msg').value, whatsapp_url: $('#u-whatsapp').value } });
     if (error) return showToast(error.message, 'err');
     showToast('Réglages de mise à jour enregistrés'); renderAppPage();
   };
